@@ -30,19 +30,20 @@ import java.util.Set;
 public class SmartClinicManagement {
 
     static Scanner scanner = new Scanner(System.in);
+
     static int adminFailedAttempts = 0;
     static Set<Integer> paidBillIds = new HashSet<>();
     static Map<Integer, String> appointmentStatuses = new HashMap<>();
     static List<String> cancelledAppointmentsLog = new ArrayList<>();
 
     // ---- UI COLOURS (ANSI escape codes) ----------------------
-    static final String RESET  = "\u001B[0m";
-    static final String RED    = "\u001B[91m";
-    static final String GREEN  = "\u001B[92m";
+    static final String RESET = "\u001B[0m";
+    static final String RED = "\u001B[91m";
+    static final String GREEN = "\u001B[92m";
     static final String YELLOW = "\u001B[93m";
-    static final String BLUE   = "\u001B[94m";
-    static final String CYAN   = "\u001B[96m";
-    static final String BOLD   = "\u001B[1m";
+    static final String BLUE = "\u001B[94m";
+    static final String CYAN = "\u001B[96m";
+    static final String BOLD = "\u001B[1m";
 
     // Lists used by the system
     static List<Doctor> doctors = new ArrayList<>();
@@ -109,39 +110,40 @@ public class SmartClinicManagement {
 
             try {
 
-            switch (choice) {
+                switch (choice) {
 
-                case 1:
-                    adminLogin();
-                    break;
+                    case 1:
+                        adminLogin();
+                        break;
 
-                case 2:
-                    doctorLogin();
-                    break;
+                    case 2:
+                        doctorLogin();
+                        break;
 
-                case 3:
-                    receptionistMenu();
-                    break;
+                    case 3:
+                        receptionistMenu();
+                        break;
 
-                case 4:
-                    registerPatient();
-                    break;
+                    case 4:
+                        registerPatient();
+                        break;
 
-                case 5:
-                    viewDoctors();
-                    break;
+                    case 5:
+                        viewDoctors();
+                        break;
 
-                case 6:
-                    printSection("GOOD BYE");
-                    System.out.println("   " + GREEN + "Thank you for using Smart Clinic Management System." + RESET);
-                    System.out.println("   " + CYAN + "Program closed successfully. Stay healthy!" + RESET);
-                    pause();
-                    scanner.close();
-                    return;
+                    case 6:
+                        printSection("GOOD BYE");
+                        System.out
+                                .println("   " + GREEN + "Thank you for using Smart Clinic Management System." + RESET);
+                        System.out.println("   " + CYAN + "Program closed successfully. Stay healthy!" + RESET);
+                        pause();
+                        scanner.close();
+                        return;
 
-                default:
-                    showError("Invalid option selected. Please choose between 1 and 6.");
-            }
+                    default:
+                        showError("Invalid option selected. Please choose between 1 and 6.");
+                }
 
             } catch (Exception e) {
                 handleUnexpected(e);
@@ -522,8 +524,7 @@ public class SmartClinicManagement {
                     email,
                     phone,
                     specialization,
-                    qualification
-            );
+                    qualification);
 
             doctors.add(doctor);
 
@@ -620,7 +621,7 @@ public class SmartClinicManagement {
             String phone = getPhone("  Phone: ");
             int age = getIntInRange("  Age: ", 1, 130);
             String gender = getChoice("  Gender (Male/Female/Other): ",
-                    new String[]{"Male", "Female", "Other"});
+                    new String[] { "Male", "Female", "Other" });
             String address = getText("  Address: ");
 
             if (findPatientByEmail(email) != null) {
@@ -635,8 +636,7 @@ public class SmartClinicManagement {
                     phone,
                     age,
                     gender,
-                    address
-            );
+                    address);
 
             patients.add(patient);
 
@@ -773,8 +773,7 @@ public class SmartClinicManagement {
                 doctorId,
                 date,
                 time,
-                reason
-        );
+                reason);
 
         appointments.add(appointment);
 
@@ -876,8 +875,7 @@ public class SmartClinicManagement {
                 doctor.getId(),
                 diagnosis,
                 symptoms,
-                notes
-        );
+                notes);
 
         medicalRecords.add(record);
 
@@ -914,8 +912,7 @@ public class SmartClinicManagement {
                 medicine,
                 dosage,
                 duration,
-                instructions
-        );
+                instructions);
 
         prescriptions.add(prescription);
 
@@ -953,8 +950,7 @@ public class SmartClinicManagement {
                 consultationFee,
                 medicineFee,
                 testFee,
-                total
-        );
+                total);
 
         bills.add(bill);
 
@@ -1284,8 +1280,8 @@ public class SmartClinicManagement {
 
     static void handleHttpClient(Socket client) {
         try (Socket s = client;
-             InputStream rawIn = new BufferedInputStream(s.getInputStream());
-             OutputStream out = s.getOutputStream()) {
+                InputStream rawIn = new BufferedInputStream(s.getInputStream());
+                OutputStream out = s.getOutputStream()) {
 
             String requestLine = readHttpLine(rawIn);
             if (requestLine == null || requestLine.isEmpty()) {
@@ -1322,7 +1318,8 @@ public class SmartClinicManagement {
                 int read = 0;
                 while (read < contentLength) {
                     int n = rawIn.read(buf, read, contentLength - read);
-                    if (n < 0) break;
+                    if (n < 0)
+                        break;
                     read += n;
                 }
                 reqBody = new String(buf, 0, read, StandardCharsets.UTF_8);
@@ -1437,14 +1434,16 @@ public class SmartClinicManagement {
         String password = safeStr(body.get("password"));
 
         if (adminFailedAttempts >= MAX_LOGIN_ATTEMPTS) {
-            sendJson(out, 429, "{\"ok\":false,\"locked\":true,\"error\":\"Too many failed attempts. Admin access locked.\"}");
+            sendJson(out, 429,
+                    "{\"ok\":false,\"locked\":true,\"error\":\"Too many failed attempts. Admin access locked.\"}");
             return;
         }
 
         if ((ADMIN_USER.equalsIgnoreCase(username) || "admin@oakwoodclinic.com".equalsIgnoreCase(username))
                 && ADMIN_PASS.equals(password)) {
             adminFailedAttempts = 0;
-            sendJson(out, 200, "{\"ok\":true,\"role\":\"admin\",\"name\":\"Administrator\",\"subtitle\":\"Clinic administrator\"}");
+            sendJson(out, 200,
+                    "{\"ok\":true,\"role\":\"admin\",\"name\":\"Administrator\",\"subtitle\":\"Clinic administrator\"}");
             return;
         }
 
@@ -1507,7 +1506,8 @@ public class SmartClinicManagement {
                 return;
             }
             if (findDoctorByEmail(email) != null) {
-                sendJson(out, 409, "{\"error\":\"A doctor with email " + escapeJson(email) + " is already registered.\"}");
+                sendJson(out, 409,
+                        "{\"error\":\"A doctor with email " + escapeJson(email) + " is already registered.\"}");
                 return;
             }
             Doctor doctor = new Doctor(doctorIdCounter++, name, email, phone, specialization, qualification);
@@ -1612,12 +1612,14 @@ public class SmartClinicManagement {
                 sendJson(out, 400, "{\"error\":\"Age must be a valid number.\"}");
                 return;
             }
-            if (!"Male".equalsIgnoreCase(gender) && !"Female".equalsIgnoreCase(gender) && !"Other".equalsIgnoreCase(gender)) {
+            if (!"Male".equalsIgnoreCase(gender) && !"Female".equalsIgnoreCase(gender)
+                    && !"Other".equalsIgnoreCase(gender)) {
                 sendJson(out, 400, "{\"error\":\"Gender must be Male, Female, or Other.\"}");
                 return;
             }
             if (findPatientByEmail(email) != null) {
-                sendJson(out, 409, "{\"error\":\"A patient with email " + escapeJson(email) + " is already registered.\"}");
+                sendJson(out, 409,
+                        "{\"error\":\"A patient with email " + escapeJson(email) + " is already registered.\"}");
                 return;
             }
             String normalizedGender = "Male".equalsIgnoreCase(gender) ? "Male"
@@ -1892,7 +1894,8 @@ public class SmartClinicManagement {
                 sendJson(out, 400, "{\"error\":\"Diagnosis, symptoms, and doctor notes are required.\"}");
                 return;
             }
-            MedicalRecord record = new MedicalRecord(recordIdCounter++, patientId, doctorId, diagnosis, symptoms, notes);
+            MedicalRecord record = new MedicalRecord(recordIdCounter++, patientId, doctorId, diagnosis, symptoms,
+                    notes);
             medicalRecords.add(record);
             saveDataToDisk();
             sendJson(out, 201, "{\"ok\":true,\"record\":" + recordToJson(record) + "}");
@@ -1947,7 +1950,8 @@ public class SmartClinicManagement {
         sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
     }
 
-    static void handlePrescriptionsApi(String method, String path, String reqBody, OutputStream out) throws IOException {
+    static void handlePrescriptionsApi(String method, String path, String reqBody, OutputStream out)
+            throws IOException {
         if ("GET".equalsIgnoreCase(method)) {
             sendJson(out, 200, prescriptionsListJson());
             return;
@@ -1978,7 +1982,8 @@ public class SmartClinicManagement {
                 sendJson(out, 400, "{\"error\":\"Medicine, dosage, duration, and instructions are required.\"}");
                 return;
             }
-            Prescription p = new Prescription(prescriptionIdCounter++, patientId, doctorId, medicine, dosage, duration, instructions);
+            Prescription p = new Prescription(prescriptionIdCounter++, patientId, doctorId, medicine, dosage, duration,
+                    instructions);
             prescriptions.add(p);
             saveDataToDisk();
             sendJson(out, 201, "{\"ok\":true,\"prescription\":" + prescriptionToJson(p) + "}");
@@ -2123,21 +2128,27 @@ public class SmartClinicManagement {
     }
 
     static String encodeTab(String s) {
-        if (s == null) return "";
+        if (s == null)
+            return "";
         return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "");
     }
 
     static String decodeTab(String s) {
-        if (s == null) return "";
+        if (s == null)
+            return "";
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             if (c == '\\' && i + 1 < s.length()) {
                 char n = s.charAt(i + 1);
-                if (n == 't') sb.append('\t');
-                else if (n == 'n') sb.append('\n');
-                else if (n == '\\') sb.append('\\');
-                else sb.append(n);
+                if (n == 't')
+                    sb.append('\t');
+                else if (n == 'n')
+                    sb.append('\n');
+                else if (n == '\\')
+                    sb.append('\\');
+                else
+                    sb.append(n);
                 i++;
             } else {
                 sb.append(c);
@@ -2150,44 +2161,51 @@ public class SmartClinicManagement {
         try {
             StringBuilder sb = new StringBuilder();
             sb.append("COUNTERS\t").append(patientIdCounter).append("\t").append(doctorIdCounter)
-              .append("\t").append(appointmentIdCounter).append("\t").append(prescriptionIdCounter)
-              .append("\t").append(recordIdCounter).append("\t").append(billIdCounter).append("\n");
+                    .append("\t").append(appointmentIdCounter).append("\t").append(prescriptionIdCounter)
+                    .append("\t").append(recordIdCounter).append("\t").append(billIdCounter).append("\n");
             for (Doctor d : doctors) {
                 sb.append("DOC\t").append(d.getId()).append("\t").append(encodeTab(d.getName()))
-                  .append("\t").append(encodeTab(d.getEmail())).append("\t").append(encodeTab(d.getPhone()))
-                  .append("\t").append(encodeTab(d.getSpecialization())).append("\t").append(encodeTab(d.getQualification())).append("\n");
+                        .append("\t").append(encodeTab(d.getEmail())).append("\t").append(encodeTab(d.getPhone()))
+                        .append("\t").append(encodeTab(d.getSpecialization())).append("\t")
+                        .append(encodeTab(d.getQualification())).append("\n");
             }
             for (Patient p : patients) {
                 sb.append("PAT\t").append(p.getId()).append("\t").append(encodeTab(p.getName()))
-                  .append("\t").append(encodeTab(p.getEmail())).append("\t").append(encodeTab(p.getPhone()))
-                  .append("\t").append(getFieldValue(p, "age")).append("\t").append(encodeTab(String.valueOf(getFieldValue(p, "gender"))))
-                  .append("\t").append(encodeTab(String.valueOf(getFieldValue(p, "address")))).append("\n");
+                        .append("\t").append(encodeTab(p.getEmail())).append("\t").append(encodeTab(p.getPhone()))
+                        .append("\t").append(getFieldValue(p, "age")).append("\t")
+                        .append(encodeTab(String.valueOf(getFieldValue(p, "gender"))))
+                        .append("\t").append(encodeTab(String.valueOf(getFieldValue(p, "address")))).append("\n");
             }
             for (Appointment a : appointments) {
                 sb.append("APT\t").append(a.getId()).append("\t").append(a.getPatientId())
-                  .append("\t").append(a.getDoctorId()).append("\t").append(encodeTab(a.getDate()))
-                  .append("\t").append(encodeTab(a.getTime())).append("\t").append(encodeTab(String.valueOf(getFieldValue(a, "reason"))))
-                  .append("\t").append(encodeTab(appointmentStatuses.getOrDefault(a.getId(), "Confirmed"))).append("\n");
+                        .append("\t").append(a.getDoctorId()).append("\t").append(encodeTab(a.getDate()))
+                        .append("\t").append(encodeTab(a.getTime())).append("\t")
+                        .append(encodeTab(String.valueOf(getFieldValue(a, "reason"))))
+                        .append("\t").append(encodeTab(appointmentStatuses.getOrDefault(a.getId(), "Confirmed")))
+                        .append("\n");
             }
             for (MedicalRecord r : medicalRecords) {
                 sb.append("REC\t").append(getFieldValue(r, "id")).append("\t").append(r.getPatientId())
-                  .append("\t").append(getFieldValue(r, "doctorId")).append("\t").append(encodeTab(String.valueOf(getFieldValue(r, "diagnosis"))))
-                  .append("\t").append(encodeTab(String.valueOf(getFieldValue(r, "symptoms"))))
-                  .append("\t").append(encodeTab(String.valueOf(getFieldValue(r, "notes")))).append("\n");
+                        .append("\t").append(getFieldValue(r, "doctorId")).append("\t")
+                        .append(encodeTab(String.valueOf(getFieldValue(r, "diagnosis"))))
+                        .append("\t").append(encodeTab(String.valueOf(getFieldValue(r, "symptoms"))))
+                        .append("\t").append(encodeTab(String.valueOf(getFieldValue(r, "notes")))).append("\n");
             }
             for (Prescription rx : prescriptions) {
                 sb.append("RX\t").append(getFieldValue(rx, "id")).append("\t").append(getFieldValue(rx, "patientId"))
-                  .append("\t").append(getFieldValue(rx, "doctorId")).append("\t").append(encodeTab(String.valueOf(getFieldValue(rx, "medicine"))))
-                  .append("\t").append(encodeTab(String.valueOf(getFieldValue(rx, "dosage"))))
-                  .append("\t").append(encodeTab(String.valueOf(getFieldValue(rx, "duration"))))
-                  .append("\t").append(encodeTab(String.valueOf(getFieldValue(rx, "instructions")))).append("\n");
+                        .append("\t").append(getFieldValue(rx, "doctorId")).append("\t")
+                        .append(encodeTab(String.valueOf(getFieldValue(rx, "medicine"))))
+                        .append("\t").append(encodeTab(String.valueOf(getFieldValue(rx, "dosage"))))
+                        .append("\t").append(encodeTab(String.valueOf(getFieldValue(rx, "duration"))))
+                        .append("\t").append(encodeTab(String.valueOf(getFieldValue(rx, "instructions")))).append("\n");
             }
             for (Bill b : bills) {
                 int id = ((Number) getFieldValue(b, "id")).intValue();
                 sb.append("BILL\t").append(id).append("\t").append(getFieldValue(b, "patientId"))
-                  .append("\t").append(getFieldValue(b, "consultationFee")).append("\t").append(getFieldValue(b, "medicineFee"))
-                  .append("\t").append(getFieldValue(b, "testFee")).append("\t").append(b.getTotal())
-                  .append("\t").append(paidBillIds.contains(id)).append("\n");
+                        .append("\t").append(getFieldValue(b, "consultationFee")).append("\t")
+                        .append(getFieldValue(b, "medicineFee"))
+                        .append("\t").append(getFieldValue(b, "testFee")).append("\t").append(b.getTotal())
+                        .append("\t").append(paidBillIds.contains(id)).append("\n");
             }
             for (String snap : cancelledAppointmentsLog) {
                 sb.append("CANCEL\t").append(encodeTab(snap)).append("\n");
@@ -2199,11 +2217,13 @@ public class SmartClinicManagement {
 
     static void loadDataFromDisk() {
         Path p = Paths.get("clinic_data.txt");
-        if (!Files.exists(p)) return;
+        if (!Files.exists(p))
+            return;
         try {
             List<String> lines = Files.readAllLines(p, StandardCharsets.UTF_8);
             for (String line : lines) {
-                if (line.isEmpty()) continue;
+                if (line.isEmpty())
+                    continue;
                 String[] parts = line.split("\t", -1);
                 String type = parts[0];
                 if ("COUNTERS".equals(type) && parts.length >= 7) {
@@ -2236,7 +2256,8 @@ public class SmartClinicManagement {
                     int id = Integer.parseInt(parts[1]);
                     bills.add(new Bill(id, Integer.parseInt(parts[2]), Double.parseDouble(parts[3]),
                             Double.parseDouble(parts[4]), Double.parseDouble(parts[5]), Double.parseDouble(parts[6])));
-                    if ("true".equalsIgnoreCase(parts[7])) paidBillIds.add(id);
+                    if ("true".equalsIgnoreCase(parts[7]))
+                        paidBillIds.add(id);
                 } else if ("CANCEL".equals(type) && parts.length >= 2) {
                     cancelledAppointmentsLog.add(decodeTab(parts[1]));
                 }
@@ -2282,7 +2303,8 @@ public class SmartClinicManagement {
     static String doctorsListJson() {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < doctors.size(); i++) {
-            if (i > 0) sb.append(",");
+            if (i > 0)
+                sb.append(",");
             sb.append(doctorToJson(doctors.get(i)));
         }
         sb.append("]");
@@ -2301,7 +2323,8 @@ public class SmartClinicManagement {
     static String patientsListJson() {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < patients.size(); i++) {
-            if (i > 0) sb.append(",");
+            if (i > 0)
+                sb.append(",");
             sb.append(patientToJson(patients.get(i)));
         }
         sb.append("]");
@@ -2321,7 +2344,8 @@ public class SmartClinicManagement {
     static String appointmentsListJson() {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < appointments.size(); i++) {
-            if (i > 0) sb.append(",");
+            if (i > 0)
+                sb.append(",");
             sb.append(appointmentToJson(appointments.get(i)));
         }
         sb.append("]");
@@ -2342,7 +2366,8 @@ public class SmartClinicManagement {
     static String recordsListJson() {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < medicalRecords.size(); i++) {
-            if (i > 0) sb.append(",");
+            if (i > 0)
+                sb.append(",");
             sb.append(recordToJson(medicalRecords.get(i)));
         }
         sb.append("]");
@@ -2361,7 +2386,8 @@ public class SmartClinicManagement {
     static String prescriptionsListJson() {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < prescriptions.size(); i++) {
-            if (i > 0) sb.append(",");
+            if (i > 0)
+                sb.append(",");
             sb.append(prescriptionToJson(prescriptions.get(i)));
         }
         sb.append("]");
@@ -2381,7 +2407,8 @@ public class SmartClinicManagement {
     static String billsListJson() {
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < bills.size(); i++) {
-            if (i > 0) sb.append(",");
+            if (i > 0)
+                sb.append(",");
             sb.append(billToJson(bills.get(i)));
         }
         sb.append("]");
@@ -2405,31 +2432,42 @@ public class SmartClinicManagement {
 
     static Map<String, String> parseJsonObject(String json) {
         Map<String, String> map = new HashMap<>();
-        if (json == null) return map;
+        if (json == null)
+            return map;
         String s = json.trim();
-        if (s.startsWith("{")) s = s.substring(1);
-        if (s.endsWith("}")) s = s.substring(0, s.length() - 1);
+        if (s.startsWith("{"))
+            s = s.substring(1);
+        if (s.endsWith("}"))
+            s = s.substring(0, s.length() - 1);
         int i = 0;
         int n = s.length();
         while (i < n) {
-            while (i < n && (s.charAt(i) == ' ' || s.charAt(i) == ',' || s.charAt(i) == '\n' || s.charAt(i) == '\r' || s.charAt(i) == '\t')) i++;
-            if (i >= n || s.charAt(i) != '"') break;
+            while (i < n && (s.charAt(i) == ' ' || s.charAt(i) == ',' || s.charAt(i) == '\n' || s.charAt(i) == '\r'
+                    || s.charAt(i) == '\t'))
+                i++;
+            if (i >= n || s.charAt(i) != '"')
+                break;
             int[] nextIdx = new int[1];
             String key = readJsonString(s, i, nextIdx);
             i = nextIdx[0];
-            while (i < n && s.charAt(i) != ':') i++;
+            while (i < n && s.charAt(i) != ':')
+                i++;
             i++; // skip ':'
-            while (i < n && (s.charAt(i) == ' ' || s.charAt(i) == '\t' || s.charAt(i) == '\n' || s.charAt(i) == '\r')) i++;
-            if (i >= n) break;
+            while (i < n && (s.charAt(i) == ' ' || s.charAt(i) == '\t' || s.charAt(i) == '\n' || s.charAt(i) == '\r'))
+                i++;
+            if (i >= n)
+                break;
             String val;
             if (s.charAt(i) == '"') {
                 val = readJsonString(s, i, nextIdx);
                 i = nextIdx[0];
             } else {
                 int start = i;
-                while (i < n && s.charAt(i) != ',' && s.charAt(i) != '}') i++;
+                while (i < n && s.charAt(i) != ',' && s.charAt(i) != '}')
+                    i++;
                 val = s.substring(start, i).trim();
-                if ("null".equals(val)) val = "";
+                if ("null".equals(val))
+                    val = "";
             }
             map.put(key, val);
         }
@@ -2444,12 +2482,18 @@ public class SmartClinicManagement {
             char c = s.charAt(i);
             if (c == '\\' && i + 1 < n) {
                 char next = s.charAt(i + 1);
-                if (next == '"') sb.append('"');
-                else if (next == '\\') sb.append('\\');
-                else if (next == 'n') sb.append('\n');
-                else if (next == 'r') sb.append('\r');
-                else if (next == 't') sb.append('\t');
-                else sb.append(next);
+                if (next == '"')
+                    sb.append('"');
+                else if (next == '\\')
+                    sb.append('\\');
+                else if (next == 'n')
+                    sb.append('\n');
+                else if (next == 'r')
+                    sb.append('\r');
+                else if (next == 't')
+                    sb.append('\t');
+                else
+                    sb.append(next);
                 i += 2;
             } else if (c == '"') {
                 i++;
@@ -2464,9 +2508,11 @@ public class SmartClinicManagement {
     }
 
     static int extractTrailingId(String path) {
-        if (path == null) return -1;
+        if (path == null)
+            return -1;
         int slash = path.lastIndexOf('/');
-        if (slash < 0 || slash == path.length() - 1) return -1;
+        if (slash < 0 || slash == path.length() - 1)
+            return -1;
         try {
             return Integer.parseInt(path.substring(slash + 1));
         } catch (NumberFormatException e) {
@@ -2479,7 +2525,8 @@ public class SmartClinicManagement {
     }
 
     static String escapeJson(String s) {
-        if (s == null) return "";
+        if (s == null)
+            return "";
         return s.replace("\\", "\\\\")
                 .replace("\"", "\\\"")
                 .replace("\n", "\\n")
@@ -2513,14 +2560,14 @@ public class SmartClinicManagement {
     static void sendBytes(OutputStream out, int status, String contentType, byte[] bytes) throws IOException {
         String reason = status == 200 ? "OK"
                 : status == 201 ? "Created"
-                : status == 400 ? "Bad Request"
-                : status == 401 ? "Unauthorized"
-                : status == 403 ? "Forbidden"
-                : status == 404 ? "Not Found"
-                : status == 405 ? "Method Not Allowed"
-                : status == 409 ? "Conflict"
-                : status == 429 ? "Too Many Requests"
-                : "Error";
+                        : status == 400 ? "Bad Request"
+                                : status == 401 ? "Unauthorized"
+                                        : status == 403 ? "Forbidden"
+                                                : status == 404 ? "Not Found"
+                                                        : status == 405 ? "Method Not Allowed"
+                                                                : status == 409 ? "Conflict"
+                                                                        : status == 429 ? "Too Many Requests"
+                                                                                : "Error";
         String headers = "HTTP/1.1 " + status + " " + reason + "\r\n"
                 + "Content-Type: " + contentType + "\r\n"
                 + "Content-Length: " + bytes.length + "\r\n"
@@ -2532,7 +2579,6 @@ public class SmartClinicManagement {
         out.flush();
     }
 }
-
 
 // ============================================================
 // ABSTRACT USER CLASS
@@ -2591,7 +2637,6 @@ abstract class User {
     }
 }
 
-
 // ============================================================
 // DOCTOR CLASS
 // ============================================================
@@ -2637,7 +2682,6 @@ class Doctor extends User {
     }
 }
 
-
 // ============================================================
 // PATIENT CLASS
 // ============================================================
@@ -2678,7 +2722,6 @@ class Patient extends User {
         printBoxFooter();
     }
 }
-
 
 // ============================================================
 // APPOINTMENT CLASS
@@ -2760,7 +2803,6 @@ class Appointment {
     }
 }
 
-
 // ============================================================
 // PRESCRIPTION CLASS
 // ============================================================
@@ -2818,8 +2860,6 @@ class Prescription {
     }
 }
 
-
-
 // ============================================================
 // MEDICAL RECORD CLASS
 // ============================================================
@@ -2876,8 +2916,6 @@ class MedicalRecord {
                 + SmartClinicManagement.RESET + value);
     }
 }
-
-
 
 // ============================================================
 // BILL CLASS
