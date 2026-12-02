@@ -1351,14 +1351,19 @@ public class SmartClinicManagement {
                     handleAppointmentStatusApi(method, reqBody, out);
                 } else if ("/api/appointments".equals(path) || path.startsWith("/api/appointments/")) {
                     handleAppointmentsApi(method, path, reqBody, out);
-                } else if ("/api/records".equals(path)) {
-                    handleRecordsApi(method, reqBody, out);
-                } else if ("/api/prescriptions".equals(path)) {
-                    handlePrescriptionsApi(method, reqBody, out);
+                } else if ("/api/records".equals(path) || path.startsWith("/api/records/")) {
+                    handleRecordsApi(method, path, reqBody, out);
+                } else if ("/api/prescriptions".equals(path) || path.startsWith("/api/prescriptions/")) {
+                    handlePrescriptionsApi(method, path, reqBody, out);
                 } else if ("/api/bills/pay".equals(path)) {
                     handleBillPayApi(method, reqBody, out);
-                } else if ("/api/bills".equals(path)) {
-                    handleBillsApi(method, reqBody, out);
+                } else if ("/api/bills".equals(path) || path.startsWith("/api/bills/")) {
+                    handleBillsApi(method, path, reqBody, out);
+                } else if ("/api/backup".equals(path)) {
+                    saveDataToDisk();
+                    Path bp = Paths.get("clinic_data.txt");
+                    byte[] data = Files.exists(bp) ? Files.readAllBytes(bp) : new byte[0];
+                    sendBytes(out, 200, "text/plain; charset=UTF-8", data);
                 } else {
                     handleStaticFile(method, path, out);
                 }
@@ -1857,7 +1862,7 @@ public class SmartClinicManagement {
         sendJson(out, 200, "{\"ok\":true,\"id\":" + id + ",\"status\":" + jsonStr(status) + "}");
     }
 
-    static void handleRecordsApi(String method, String reqBody, OutputStream out) throws IOException {
+    static void handleRecordsApi(String method, String path, String reqBody, OutputStream out) throws IOException {
         if ("GET".equalsIgnoreCase(method)) {
             sendJson(out, 200, recordsListJson());
             return;
@@ -1893,10 +1898,56 @@ public class SmartClinicManagement {
             sendJson(out, 201, "{\"ok\":true,\"record\":" + recordToJson(record) + "}");
             return;
         }
+        if ("PUT".equalsIgnoreCase(method)) {
+            int id = extractTrailingId(path);
+            MedicalRecord target = null;
+            for (MedicalRecord r : medicalRecords) {
+                if (((Number) getFieldValue(r, "id")).intValue() == id) {
+                    target = r;
+                    break;
+                }
+            }
+            if (target == null) {
+                sendJson(out, 404, "{\"error\":\"Medical record not found with ID " + id + ".\"}");
+                return;
+            }
+            Map<String, String> body = parseJsonObject(reqBody);
+            String diagnosis = safeStr(body.get("diagnosis")).trim();
+            String symptoms = safeStr(body.get("symptoms")).trim();
+            String notes = safeStr(body.get("notes")).trim();
+            if (diagnosis.isEmpty() || symptoms.isEmpty() || notes.isEmpty()) {
+                sendJson(out, 400, "{\"error\":\"Diagnosis, symptoms, and doctor notes are required.\"}");
+                return;
+            }
+            setFieldValue(target, "diagnosis", diagnosis);
+            setFieldValue(target, "symptoms", symptoms);
+            setFieldValue(target, "notes", notes);
+            saveDataToDisk();
+            sendJson(out, 200, "{\"ok\":true,\"record\":" + recordToJson(target) + "}");
+            return;
+        }
+        if ("DELETE".equalsIgnoreCase(method)) {
+            int id = extractTrailingId(path);
+            MedicalRecord target = null;
+            for (MedicalRecord r : medicalRecords) {
+                if (((Number) getFieldValue(r, "id")).intValue() == id) {
+                    target = r;
+                    break;
+                }
+            }
+            if (target == null) {
+                sendJson(out, 404, "{\"error\":\"Medical record not found with ID " + id + ".\"}");
+                return;
+            }
+            medicalRecords.remove(target);
+            saveDataToDisk();
+            sendJson(out, 200, "{\"ok\":true,\"deletedId\":" + id + "}");
+            return;
+        }
         sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
     }
 
-    static void handlePrescriptionsApi(String method, String reqBody, OutputStream out) throws IOException {
+    static void handlePrescriptionsApi(String method, String path, String reqBody, OutputStream out) throws IOException {
         if ("GET".equalsIgnoreCase(method)) {
             sendJson(out, 200, prescriptionsListJson());
             return;
@@ -1933,10 +1984,28 @@ public class SmartClinicManagement {
             sendJson(out, 201, "{\"ok\":true,\"prescription\":" + prescriptionToJson(p) + "}");
             return;
         }
+        if ("DELETE".equalsIgnoreCase(method)) {
+            int id = extractTrailingId(path);
+            Prescription target = null;
+            for (Prescription p : prescriptions) {
+                if (((Number) getFieldValue(p, "id")).intValue() == id) {
+                    target = p;
+                    break;
+                }
+            }
+            if (target == null) {
+                sendJson(out, 404, "{\"error\":\"Prescription not found with ID " + id + ".\"}");
+                return;
+            }
+            prescriptions.remove(target);
+            saveDataToDisk();
+            sendJson(out, 200, "{\"ok\":true,\"deletedId\":" + id + "}");
+            return;
+        }
         sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
     }
 
-    static void handleBillsApi(String method, String reqBody, OutputStream out) throws IOException {
+    static void handleBillsApi(String method, String path, String reqBody, OutputStream out) throws IOException {
         if ("GET".equalsIgnoreCase(method)) {
             sendJson(out, 200, billsListJson());
             return;
@@ -1974,6 +2043,25 @@ public class SmartClinicManagement {
             sendJson(out, 201, "{\"ok\":true,\"bill\":" + billToJson(bill) + "}");
             return;
         }
+        if ("DELETE".equalsIgnoreCase(method)) {
+            int id = extractTrailingId(path);
+            Bill target = null;
+            for (Bill b : bills) {
+                if (((Number) getFieldValue(b, "id")).intValue() == id) {
+                    target = b;
+                    break;
+                }
+            }
+            if (target == null) {
+                sendJson(out, 404, "{\"error\":\"Bill not found with ID " + id + ".\"}");
+                return;
+            }
+            bills.remove(target);
+            paidBillIds.remove(id);
+            saveDataToDisk();
+            sendJson(out, 200, "{\"ok\":true,\"deletedId\":" + id + "}");
+            return;
+        }
         sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
     }
 
@@ -1990,9 +2078,14 @@ public class SmartClinicManagement {
             sendJson(out, 400, "{\"error\":\"Invalid bill ID.\"}");
             return;
         }
-        paidBillIds.add(id);
+        boolean markPaid = !"false".equalsIgnoreCase(safeStr(body.get("paid")).trim());
+        if (markPaid) {
+            paidBillIds.add(id);
+        } else {
+            paidBillIds.remove(id);
+        }
         saveDataToDisk();
-        sendJson(out, 200, "{\"ok\":true,\"id\":" + id + ",\"paid\":true}");
+        sendJson(out, 200, "{\"ok\":true,\"id\":" + id + ",\"paid\":" + markPaid + "}");
     }
 
     // ---- JSON & Reflection Helpers (No Extra Classes) ----------
