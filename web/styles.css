@@ -1507,6 +1507,34 @@ textarea:focus-visible {
   border-radius: 99px;
 }
 
+.nav-badge-warn {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+@media (max-width: 860px) {
+  .workspace-shell {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: 100%;
+    min-height: auto;
+    padding: 16px;
+  }
+  .top-bar {
+    height: auto;
+    padding: 12px 18px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .page-content {
+    padding: 18px;
+  }
+  .timeline-stat-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media print {
   .sidebar, .top-bar, .page-heading-row, .no-print {
     display: none !important;
