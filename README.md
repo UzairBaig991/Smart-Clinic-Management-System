@@ -35,3 +35,24 @@ Then open **http://localhost:8080** in your browser.
 ### Optional Flags
 - Custom port: `java SmartClinicManagement --port 9090`
 - Original console interface: `java SmartClinicManagement --cli`
+
+## Keyboard Shortcuts
+- `Ctrl+K` (or `Cmd+K`): Open Quick Search & Jump palette
+- `Alt+1` – `Alt+7`: Switch between Overview, Patients, Appointments, Doctors, Medical Records, Prescriptions, and Billing
+- `Esc`: Close any open modal or dialog
+
+## REST API Endpoints
+| Endpoint | Methods | Description |
+|---|---|---|
+| `/api/health` | `GET` | Server health status |
+| `/api/stats` | `GET` | Live clinic statistics & revenue summary |
+| `/api/state` | `GET` | Full clinic state snapshot |
+| `/api/login/admin`, `/api/login/reset`, `/api/login/doctor` | `POST` | Role authentication & lockout reset |
+| `/api/doctors`, `/api/doctors/{id}` | `GET`, `POST`, `PUT`, `DELETE` | Doctor CRUD with orphan-appointment cleanup |
+| `/api/patients`, `/api/patients/{id}` | `GET`, `POST`, `PUT`, `DELETE` | Patient CRUD with email uniqueness validation |
+| `/api/appointments`, `/api/appointments/{id}` | `GET`, `POST`, `PUT`, `DELETE` | Appointment scheduling, rescheduling & cancellation |
+| `/api/appointments/status`, `/api/appointments/clear-cancelled` | `POST` | Visit status updates & cancelled history cleanup |
+| `/api/records`, `/api/records/{id}` | `GET`, `POST`, `PUT`, `DELETE` | Medical records CRUD |
+| `/api/prescriptions`, `/api/prescriptions/{id}` | `GET`, `POST`, `PUT`, `DELETE` | Prescriptions CRUD |
+| `/api/bills`, `/api/bills/{id}`, `/api/bills/pay` | `GET`, `POST`, `PUT`, `DELETE` | Billing CRUD & payment status toggle |
+| `/api/backup`, `/api/backup/restore`, `/api/data/reset` | `GET`, `POST` | Data backup, restore, and full admin reset |
