@@ -549,16 +549,20 @@ function renderWorkspaceShell() {
         </div>
         <nav class="sidebar-nav">
           ${NAV_ITEMS.map(item => {
+            const unpaidCount = state.data.bills.filter(b => !b.paid).length;
             const count = item.screen === 'patient-search' ? state.data.stats.totalPatients
               : item.screen === 'appt-book' ? state.data.stats.totalAppointments
               : item.screen === 'doctors' ? state.data.stats.totalDoctors
+              : item.screen === 'medical-record' ? state.data.stats.totalMedicalRecords
+              : item.screen === 'prescription' ? state.data.stats.totalPrescriptions
               : item.screen === 'bill-view' ? state.data.stats.totalBills
               : null;
+            const warnBadge = item.screen === 'bill-view' && unpaidCount > 0;
             return `
               <button class="nav-item ${item.match.includes(state.screen) ? 'active' : ''}" data-nav="${item.screen}">
                 <span class="nav-num">${item.num}</span>
                 <span class="nav-label">${item.label}</span>
-                ${count !== null ? `<span class="nav-badge">${count}</span>` : ''}
+                ${count !== null ? `<span class="nav-badge ${warnBadge ? 'nav-badge-warn' : ''}" title="${warnBadge ? unpaidCount + ' unpaid' : ''}">${count}</span>` : ''}
               </button>
             `;
           }).join('')}
