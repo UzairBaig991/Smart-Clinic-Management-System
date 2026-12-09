@@ -2431,6 +2431,7 @@ function bindWorkspaceEvents() {
           <div>• <strong>Admin Login:</strong> <code>admin</code> / <code>admin123</code></div>
           <div>• <strong>Doctor Login:</strong> Enter Doctor ID (e.g. <code>101</code> or <code>102</code>)</div>
           <div>• <strong>Receptionist:</strong> Register patients, search, book/cancel appointments, generate bills</div>
+          <div>• <strong>Shortcuts:</strong> <code>Ctrl+K</code> Quick Search · <code>Alt+1</code>–<code>Alt+7</code> Switch modules · <code>Esc</code> Close modal</div>
           <div>• <strong>CLI Mode:</strong> Run <code>java SmartClinicManagement --cli</code> anytime</div>
         </div>
       `);
@@ -3551,6 +3552,13 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
     openCommandPalette();
+  } else if (e.altKey && !e.ctrlKey && !e.metaKey && state.session) {
+    const idx = Number(e.key) - 1;
+    if (idx >= 0 && idx < NAV_ITEMS.length) {
+      e.preventDefault();
+      closeModal();
+      navigate(NAV_ITEMS[idx].screen);
+    }
   } else if (e.key === 'Escape') {
     closeModal();
   }
