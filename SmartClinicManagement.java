@@ -1350,7 +1350,9 @@ public class SmartClinicManagement {
             }
 
             synchronized (SmartClinicManagement.class) {
-                if ("/api/state".equals(path)) {
+                if ("/api/health".equals(path)) {
+                    sendJson(out, 200, "{\"ok\":true,\"status\":\"healthy\",\"service\":\"wellnest\"}");
+                } else if ("/api/state".equals(path)) {
                     sendJson(out, 200, buildStateJson());
                 } else if ("/api/login/admin".equals(path)) {
                     handleAdminLoginApi(method, reqBody, out);
