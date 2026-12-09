@@ -1056,6 +1056,10 @@ function renderPatientSearchScreen() {
             <button class="btn-primary" style="flex:1;" id="book-for-patient-btn" data-pid="${selected.id}">Book visit</button>
           </div>
           <div style="display:flex;gap:12px;">
+            <button class="btn-secondary" style="flex:1;height:36px;font-size:12px;" id="quick-rec-patient-btn" data-pid="${selected.id}">+ Medical record</button>
+            <button class="btn-secondary" style="flex:1;height:36px;font-size:12px;" id="quick-bill-patient-btn" data-pid="${selected.id}">+ Generate bill</button>
+          </div>
+          <div style="display:flex;gap:12px;">
             <button class="btn-secondary" style="flex:1;height:36px;font-size:12px;" id="edit-patient-btn" data-pid="${selected.id}">Edit profile</button>
             <button class="btn-secondary" style="flex:1;height:36px;font-size:12px;color:var(--danger);" id="delete-patient-btn" data-pid="${selected.id}">Delete patient</button>
           </div>
@@ -2581,6 +2585,14 @@ function bindWorkspaceEvents() {
       downloadText('patients.csv', csv, 'text/csv');
       showToast('Exported patients.csv');
     });
+  }
+  const quickRecBtn = document.getElementById('quick-rec-patient-btn');
+  if (quickRecBtn) {
+    quickRecBtn.addEventListener('click', () => navigate('medical-record', { patientId: Number(quickRecBtn.dataset.pid) }));
+  }
+  const quickBillBtn = document.getElementById('quick-bill-patient-btn');
+  if (quickBillBtn) {
+    quickBillBtn.addEventListener('click', () => navigate('bill-generate', { patientId: Number(quickBillBtn.dataset.pid) }));
   }
   const editPatBtn = document.getElementById('edit-patient-btn');
   if (editPatBtn) {
