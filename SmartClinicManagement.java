@@ -1352,6 +1352,8 @@ public class SmartClinicManagement {
             synchronized (SmartClinicManagement.class) {
                 if ("/api/health".equals(path)) {
                     sendJson(out, 200, "{\"ok\":true,\"status\":\"healthy\",\"service\":\"wellnest\"}");
+                } else if ("/api/stats".equals(path)) {
+                    sendJson(out, 200, buildStatsJson());
                 } else if ("/api/state".equals(path)) {
                     sendJson(out, 200, buildStateJson());
                 } else if ("/api/login/admin".equals(path)) {
@@ -2489,7 +2491,7 @@ public class SmartClinicManagement {
         }
     }
 
-    static String buildStateJson() {
+    static String buildStatsJson() {
         double totalRevenue = 0;
         double paidRevenue = 0;
         for (Bill b : bills) {
@@ -2499,16 +2501,8 @@ public class SmartClinicManagement {
                 paidRevenue += b.getTotal();
             }
         }
-        StringBuilder sb = new StringBuilder();
-        sb.append("{");
-        sb.append("\"doctors\":").append(doctorsListJson()).append(",");
-        sb.append("\"patients\":").append(patientsListJson()).append(",");
-        sb.append("\"appointments\":").append(appointmentsListJson()).append(",");
-        sb.append("\"cancelledAppointments\":[").append(String.join(",", cancelledAppointmentsLog)).append("],");
-        sb.append("\"medicalRecords\":").append(recordsListJson()).append(",");
-        sb.append("\"prescriptions\":").append(prescriptionsListJson()).append(",");
-        sb.append("\"bills\":").append(billsListJson()).append(",");
-        sb.append("\"stats\":{");
+        double unpaidRevenue = Math.max(0.0, totalRevenue - paidRevenue);
+        StringBuilder sb = new StringBuilder("{");
         sb.append("\"totalDoctors\":").append(doctors.size()).append(",");
         sb.append("\"totalPatients\":").append(patients.size()).append(",");
         sb.append("\"totalAppointments\":").append(appointments.size()).append(",");
@@ -2518,8 +2512,24 @@ public class SmartClinicManagement {
         sb.append("\"totalBills\":").append(bills.size()).append(",");
         sb.append("\"paidBills\":").append(paidBillIds.size()).append(",");
         sb.append("\"totalRevenue\":").append(String.format(java.util.Locale.US, "%.2f", totalRevenue)).append(",");
-        sb.append("\"paidRevenue\":").append(String.format(java.util.Locale.US, "%.2f", paidRevenue));
-        sb.append("}}");
+        sb.append("\"paidRevenue\":").append(String.format(java.util.Locale.US, "%.2f", paidRevenue)).append(",");
+        sb.append("\"unpaidRevenue\":").append(String.format(java.util.Locale.US, "%.2f", unpaidRevenue));
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String buildStateJson() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("{");
+        sb.append("\"doctors\":").append(doctorsListJson()).append(",");
+        sb.append("\"patients\":").append(patientsListJson()).append(",");
+        sb.append("\"appointments\":").append(appointmentsListJson()).append(",");
+        sb.append("\"cancelledAppointments\":[").append(String.join(",", cancelledAppointmentsLog)).append("],");
+        sb.append("\"medicalRecords\":").append(recordsListJson()).append(",");
+        sb.append("\"prescriptions\":").append(prescriptionsListJson()).append(",");
+        sb.append("\"bills\":").append(billsListJson()).append(",");
+        sb.append("\"stats\":").append(buildStatsJson());
+        sb.append("}");
         return sb.toString();
     }
 
