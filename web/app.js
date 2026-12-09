@@ -52,6 +52,7 @@ const state = {
   doctorSpecialtyFilter: 'ALL',
   editingDoctorId: null,
   patientSearchQuery: '',
+  patientGenderFilter: 'ALL',
   selectedPatientId: null,
   regErrors: {},
   regDraft: { name: '', email: '', phone: '', age: '', gender: 'Male', address: '', consent: true },
@@ -937,6 +938,8 @@ function renderPatientSearchScreen() {
   const q = state.patientSearchQuery.trim().toLowerCase();
 
   const filtered = patients.filter(p => {
+    const matchGender = state.patientGenderFilter === 'ALL' || p.gender === state.patientGenderFilter;
+    if (!matchGender) return false;
     if (!q) return true;
     return String(p.id).includes(q)
       || p.name.toLowerCase().includes(q)
@@ -962,6 +965,12 @@ function renderPatientSearchScreen() {
                type="text" value="${esc(state.patientSearchQuery)}" placeholder="Search by patient name, ID (e.g. 1001), phone, or city..." />
         ${state.patientSearchQuery ? `<button id="clear-patient-search" class="link-btn" style="position:absolute;right:16px;">Clear</button>` : ''}
       </div>
+      <select id="patient-gender-filter" class="field-select" style="height:48px;width:150px;">
+        <option value="ALL" ${state.patientGenderFilter === 'ALL' ? 'selected' : ''}>All genders</option>
+        <option value="Male" ${state.patientGenderFilter === 'Male' ? 'selected' : ''}>Male</option>
+        <option value="Female" ${state.patientGenderFilter === 'Female' ? 'selected' : ''}>Female</option>
+        <option value="Other" ${state.patientGenderFilter === 'Other' ? 'selected' : ''}>Other</option>
+      </select>
       <button class="btn-secondary" id="export-patients-btn">Export CSV</button>
       <button class="btn-secondary" id="show-all-patients-btn">All patients (${patients.length})</button>
       <button class="btn-primary" data-nav="patient-register">+ Register patient</button>
@@ -2532,6 +2541,13 @@ function bindWorkspaceEvents() {
       render();
       const inp = document.getElementById('patient-search-input');
       if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+  }
+  const patGenderFilter = document.getElementById('patient-gender-filter');
+  if (patGenderFilter) {
+    patGenderFilter.addEventListener('change', (e) => {
+      state.patientGenderFilter = e.target.value;
+      render();
     });
   }
   const clearPatBtn = document.getElementById('clear-patient-search');
