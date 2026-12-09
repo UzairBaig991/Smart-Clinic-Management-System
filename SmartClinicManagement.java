@@ -1229,8 +1229,8 @@ public class SmartClinicManagement {
 
             String date = getText(message);
 
-            if (!date.matches("^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])-((19|20)\\d{2})$")) {
-                showError("'" + date + "' is not a valid date. Please use format dd-MM-yyyy.");
+            if (!isValidCalendarDate(date)) {
+                showError("'" + date + "' is not a valid calendar date. Please use format dd-MM-yyyy.");
                 continue;
             }
 
@@ -1777,8 +1777,8 @@ public class SmartClinicManagement {
             String date = safeStr(body.get("date")).trim();
             String time = safeStr(body.get("time")).trim();
             String reason = safeStr(body.get("reason")).trim();
-            if (!date.matches("^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])-((19|20)\\d{2})$")) {
-                sendJson(out, 400, "{\"error\":\"Date must be in dd-MM-yyyy format.\"}");
+            if (!isValidCalendarDate(date)) {
+                sendJson(out, 400, "{\"error\":\"Please enter a valid calendar date in dd-MM-yyyy format.\"}");
                 return;
             }
             if (time.isEmpty() || reason.isEmpty()) {
@@ -1836,8 +1836,8 @@ public class SmartClinicManagement {
                 sendJson(out, 404, "{\"error\":\"Doctor not found with ID " + doctorId + ".\"}");
                 return;
             }
-            if (!date.matches("^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])-((19|20)\\d{2})$")) {
-                sendJson(out, 400, "{\"error\":\"Date must be in dd-MM-yyyy format.\"}");
+            if (!isValidCalendarDate(date)) {
+                sendJson(out, 400, "{\"error\":\"Please enter a valid calendar date in dd-MM-yyyy format.\"}");
                 return;
             }
             if (time.isEmpty() || reason.isEmpty()) {
@@ -2745,6 +2745,19 @@ public class SmartClinicManagement {
 
     static String safeStr(String v) {
         return v == null ? "" : v;
+    }
+
+    static boolean isValidCalendarDate(String date) {
+        if (date == null || !date.matches("^(0[1-9]|[12][0-9]|3[01])-(0[1-9]|1[0-2])-((19|20)\\d{2})$")) {
+            return false;
+        }
+        try {
+            String[] p = date.split("-");
+            java.time.LocalDate.of(Integer.parseInt(p[2]), Integer.parseInt(p[1]), Integer.parseInt(p[0]));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     static String escapeJson(String s) {
