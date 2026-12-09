@@ -132,20 +132,29 @@ async function refreshState() {
 
 function syncDefaultSelections() {
   const { doctors, patients, appointments, bills } = state.data;
-  if (!state.selectedPatientId && patients.length) state.selectedPatientId = patients[0].id;
-  if (!state.bookingPatientId && patients.length) state.bookingPatientId = patients[0].id;
-  if (!state.bookingDoctorId && doctors.length) state.bookingDoctorId = doctors[0].id;
-  if (!state.activeDoctorId && doctors.length) state.activeDoctorId = doctors[0].id;
-  if (!state.recordPatientId && patients.length) state.recordPatientId = patients[0].id;
-  if (!state.recordDoctorId && doctors.length) state.recordDoctorId = doctors[0].id;
-  if (!state.rxPatientId && patients.length) state.rxPatientId = patients[0].id;
-  if (!state.rxDoctorId && doctors.length) state.rxDoctorId = doctors[0].id;
-  if (!state.billPatientId && patients.length) state.billPatientId = patients[0].id;
+  const hasPat = (id) => patients.some(p => p.id === Number(id));
+  const hasDoc = (id) => doctors.some(d => d.id === Number(id));
+  const firstPat = patients.length ? patients[0].id : null;
+  const firstDoc = doctors.length ? doctors[0].id : null;
+
+  if (!hasPat(state.selectedPatientId)) state.selectedPatientId = firstPat;
+  if (!hasPat(state.bookingPatientId)) state.bookingPatientId = firstPat;
+  if (!hasDoc(state.bookingDoctorId)) state.bookingDoctorId = firstDoc;
+  if (!hasDoc(state.activeDoctorId)) state.activeDoctorId = firstDoc;
+  if (!hasPat(state.recordPatientId)) state.recordPatientId = firstPat;
+  if (!hasDoc(state.recordDoctorId)) state.recordDoctorId = firstDoc;
+  if (!hasPat(state.rxPatientId)) state.rxPatientId = firstPat;
+  if (!hasDoc(state.rxDoctorId)) state.rxDoctorId = firstDoc;
+  if (!hasPat(state.billPatientId)) state.billPatientId = firstPat;
   if (appointments.length && !appointments.some(a => a.id === state.selectedCancelApptId)) {
     state.selectedCancelApptId = appointments[0].id;
+  } else if (!appointments.length) {
+    state.selectedCancelApptId = null;
   }
   if (bills.length && !bills.some(b => b.id === state.selectedBillId)) {
     state.selectedBillId = bills[bills.length - 1].id;
+  } else if (!bills.length) {
+    state.selectedBillId = null;
   }
 }
 
@@ -619,6 +628,8 @@ function renderStatsScreen() {
       <span class="eyebrow-date">LIVE SYSTEM METRICS · ${stats.totalMedicalRecords} RECORDS · ${stats.totalPrescriptions} PRESCRIPTIONS</span>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button class="btn-secondary" id="backup-data-btn">Download backup</button>
+        <button class="btn-secondary" id="restore-backup-btn">Restore backup</button>
+        <input type="file" id="restore-backup-input" accept=".txt" style="display:none;" />
         <button class="btn-secondary" id="export-clinic-report-btn">Export report</button>
         <button class="btn-secondary" data-nav="doctors">+ Add doctor</button>
         <button class="btn-secondary" data-nav="patient-register">+ Register patient</button>
@@ -686,6 +697,18 @@ function renderStatsScreen() {
           <div class="progress-head"><span>Cancelled</span><span style="color:var(--muted);">${cancelledCount}</span></div>
           <div class="progress-track"><div class="progress-bar muted" style="width:${Math.round((cancelledCount / totalVol) * 100)}%;"></div></div>
         </div>
+        <div class="divider"></div>
+        <div class="progress-item">
+          <div class="progress-head">
+            <span>Revenue collected</span>
+            <span style="color:var(--primary);font-weight:600;">${stats.totalRevenue > 0 ? Math.round((stats.paidRevenue / stats.totalRevenue) * 100) : 0}%</span>
+          </div>
+          <div class="progress-track"><div class="progress-bar" style="width:${stats.totalRevenue > 0 ? Math.round((stats.paidRevenue / stats.totalRevenue) * 100) : 0}%;"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px;">
+            <span>Paid: ${formatRs(stats.paidRevenue)}</span>
+            <span>Pending: ${formatRs(Math.max(0, stats.totalRevenue - stats.paidRevenue))}</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -711,7 +734,7 @@ function renderStatsScreen() {
               const p = getPatient(a.patientId);
               const d = getDoctor(a.doctorId);
               return `
-                <tr>
+                <tr class="selectable" data-open-appt="${a.id}" title="Click to manage appointment">
                   <td style="color:var(--muted);">#${a.id}</td>
                   <td>${esc(formatPrettyDate(a.date))} · ${esc(a.time)}</td>
                   <td style="font-weight:500;">${esc(p ? p.name : 'Patient #' + a.patientId)}</td>
@@ -1314,6 +1337,7 @@ function renderAppointmentCancelScreen() {
         <button class="role-tab ${tab === 'cancelled' ? 'active' : ''}" data-cancel-tab="cancelled">Cancelled (${cancelledAppointments.length})</button>
       </div>
       <div style="display:flex;gap:12px;">
+        ${tab === 'cancelled' && cancelledAppointments.length > 0 ? `<button class="btn-secondary" style="color:var(--danger);" id="clear-cancelled-btn">Clear cancelled history</button>` : ''}
         <button class="btn-primary" data-nav="appt-book">+ Book appointment</button>
       </div>
     </div>
@@ -1696,6 +1720,7 @@ function renderPrescriptionScreen() {
             <span>I have reviewed the patient’s allergies and medication plan.</span>
           </label>
           <div style="display:flex;justify-content:flex-end;gap:12px;">
+            <button type="button" class="btn-secondary" id="download-rx-btn">Download Rx</button>
             <button type="button" class="btn-secondary" onclick="window.print()">Print Rx</button>
             <button type="submit" class="btn-primary" ${(!p || !d) ? 'disabled' : ''}>Sign prescription</button>
           </div>
@@ -1712,6 +1737,7 @@ function renderPrescriptionScreen() {
               </div>
               <div style="display:flex;align-items:center;gap:10px;">
                 <span class="pill pill-green">Signed</span>
+                <button type="button" class="link-btn" style="font-size:11px;" data-edit-rx="${item.id}">Edit</button>
                 <button type="button" class="link-btn" style="font-size:11px;color:var(--danger);" data-delete-rx="${item.id}">Delete</button>
               </div>
             </div>
@@ -2009,6 +2035,7 @@ function renderBillViewScreen() {
 
           <div class="no-print" style="display:flex;justify-content:flex-end;gap:10px;padding-top:4px;flex-wrap:wrap;">
             <button class="btn-secondary" style="color:var(--danger);" id="delete-bill-btn" data-bid="${selected.id}">Delete bill</button>
+            <button class="btn-secondary" id="edit-bill-btn" data-bid="${selected.id}">Edit bill</button>
             <button class="btn-secondary" onclick="window.print()">Print</button>
             <button class="btn-secondary" id="download-bill-btn" data-bid="${selected.id}">Download receipt</button>
             ${!selected.paid
@@ -2052,14 +2079,39 @@ function closeModal() {
 function showPatientRecordsModal(patientId) {
   const p = getPatient(patientId);
   if (!p) return;
+  const appts = state.data.appointments.filter(a => a.patientId === p.id);
   const recs = state.data.medicalRecords.filter(r => r.patientId === p.id);
   const rxs = state.data.prescriptions.filter(r => r.patientId === p.id);
+  const pBills = state.data.bills.filter(b => b.patientId === p.id);
+  const totalBilled = pBills.reduce((s, b) => s + Number(b.total || 0), 0);
+  const totalPaid = pBills.filter(b => b.paid).reduce((s, b) => s + Number(b.total || 0), 0);
+  const balanceDue = Math.max(0, totalBilled - totalPaid);
 
   const html = `
     <div style="font-size:13px;color:var(--muted);">
       <strong style="color:var(--ink);">${esc(p.name)}</strong> · PT-${p.id} · ${p.age} yrs, ${esc(p.gender)} · ${esc(p.phone)}
     </div>
-    <h4 style="font-size:14px;font-weight:600;">Medical Records (${recs.length})</h4>
+    <div class="timeline-stat-strip">
+      <div class="timeline-stat"><span>Total billed</span><strong>${formatRs(totalBilled)}</strong></div>
+      <div class="timeline-stat"><span>Paid</span><strong style="color:var(--primary);">${formatRs(totalPaid)}</strong></div>
+      <div class="timeline-stat"><span>Balance due</span><strong style="color:${balanceDue > 0 ? 'var(--warn-ink)' : 'var(--ink)'};">${formatRs(balanceDue)}</strong></div>
+    </div>
+
+    <h4 style="font-size:14px;font-weight:600;">Appointments (${appts.length})</h4>
+    ${appts.length === 0 ? `<p style="font-size:12px;color:var(--muted);">No active appointments for this patient.</p>` : appts.map(a => {
+      const doc = getDoctor(a.doctorId);
+      return `
+        <div style="background:var(--bg-canvas);border-radius:8px;padding:10px 14px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <strong>APT-${a.id} · ${esc(formatPrettyDate(a.date))} at ${esc(a.time)}</strong>
+            <div style="color:var(--muted);margin-top:2px;">Dr. ${esc(doc ? doc.name : '#' + a.doctorId)} · ${esc(a.reason)}</div>
+          </div>
+          <span class="pill pill-green">${esc(a.status)}</span>
+        </div>
+      `;
+    }).join('')}
+
+    <h4 style="font-size:14px;font-weight:600;margin-top:4px;">Medical Records (${recs.length})</h4>
     ${recs.length === 0 ? `<p style="font-size:12px;color:var(--muted);">No medical records found for this patient.</p>` : recs.map(r => {
       const doc = getDoctor(r.doctorId);
       return `
@@ -2070,7 +2122,8 @@ function showPatientRecordsModal(patientId) {
         </div>
       `;
     }).join('')}
-    <h4 style="font-size:14px;font-weight:600;margin-top:6px;">Prescriptions (${rxs.length})</h4>
+
+    <h4 style="font-size:14px;font-weight:600;margin-top:4px;">Prescriptions (${rxs.length})</h4>
     ${rxs.length === 0 ? `<p style="font-size:12px;color:var(--muted);">No prescriptions found for this patient.</p>` : rxs.map(rx => {
       const doc = getDoctor(rx.doctorId);
       return `
@@ -2081,12 +2134,26 @@ function showPatientRecordsModal(patientId) {
         </div>
       `;
     }).join('')}
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+
+    <h4 style="font-size:14px;font-weight:600;margin-top:4px;">Bills (${pBills.length})</h4>
+    ${pBills.length === 0 ? `<p style="font-size:12px;color:var(--muted);">No bills generated for this patient.</p>` : pBills.map(b => `
+      <div style="background:var(--bg-canvas);border-radius:8px;padding:10px 14px;font-size:12px;display:flex;justify-content:space-between;align-items:center;">
+        <div><strong>BILL-${b.id}</strong> · ${formatRs(b.total)}</div>
+        <span class="pill ${b.paid ? 'pill-green' : 'pill-amber'}">${b.paid ? 'Paid' : 'Unpaid'}</span>
+      </div>
+    `).join('')}
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;flex-wrap:wrap;">
+      <button class="btn-secondary" id="modal-add-bill-btn">Generate bill</button>
       <button class="btn-secondary" id="modal-add-rec-btn">Add medical record</button>
       <button class="btn-primary" id="modal-add-rx-btn">Create prescription</button>
     </div>
   `;
-  openModal('Patient Medical History', html);
+  openModal('Patient Profile & Clinical Timeline', html);
+  document.getElementById('modal-add-bill-btn').addEventListener('click', () => {
+    closeModal();
+    navigate('bill-generate', { patientId: p.id });
+  });
   document.getElementById('modal-add-rec-btn').addEventListener('click', () => {
     closeModal();
     navigate('medical-record', { patientId: p.id });
@@ -2123,6 +2190,41 @@ function bindWorkspaceEvents() {
       }
     });
   }
+
+  const restoreBtn = document.getElementById('restore-backup-btn');
+  const restoreInput = document.getElementById('restore-backup-input');
+  if (restoreBtn && restoreInput) {
+    restoreBtn.addEventListener('click', () => restoreInput.click());
+    restoreInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const res = await fetch('/api/backup/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: text
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Restore failed.');
+        await refreshState();
+        showToast(`Backup restored! (${json.doctors} doctors, ${json.patients} patients, ${json.appointments} appointments, ${json.bills} bills)`);
+        render();
+      } catch (err) {
+        showToast(err.message || 'Failed to restore backup.', true);
+      } finally {
+        restoreInput.value = '';
+      }
+    });
+  }
+
+  document.querySelectorAll('[data-open-appt]').forEach(row => {
+    row.addEventListener('click', () => {
+      state.selectedCancelApptId = Number(row.dataset.openAppt);
+      state.cancelTab = 'upcoming';
+      navigate('appt-cancel');
+    });
+  });
 
   const exportReportBtn = document.getElementById('export-clinic-report-btn');
   if (exportReportBtn) {
@@ -2472,6 +2574,20 @@ function bindWorkspaceEvents() {
   }
   const keepBtn = document.getElementById('keep-appt-btn');
   if (keepBtn) keepBtn.addEventListener('click', () => showToast('Appointment kept as scheduled.'));
+  const clearCancelledBtn = document.getElementById('clear-cancelled-btn');
+  if (clearCancelledBtn) {
+    clearCancelledBtn.addEventListener('click', async () => {
+      if (!confirm('Clear all cancelled appointment history?')) return;
+      try {
+        await api('/api/appointments/clear-cancelled', { method: 'POST', body: '{}' });
+        await refreshState();
+        showToast('Cancelled appointment history cleared.');
+        render();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
 
   // Screen 08: Doctor appointments
   const activeDocSel = document.getElementById('active-doctor-select');
@@ -2683,6 +2799,30 @@ function bindWorkspaceEvents() {
       }
     });
   }
+  const dlRxBtn = document.getElementById('download-rx-btn');
+  if (dlRxBtn) {
+    dlRxBtn.addEventListener('click', () => {
+      const pt = getPatient(state.rxPatientId);
+      const doc = getDoctor(state.rxDoctorId);
+      const rx = state.rxDraft;
+      const lines = [
+        'WELLNEST — SMART CLINIC PRESCRIPTION (Rx)',
+        '--------------------------------------------',
+        `Doctor       : Dr. ${doc ? doc.name : '—'} (${doc ? doc.specialization : ''})`,
+        `Patient      : ${pt ? pt.name : '—'} (${pt ? 'PT-' + pt.id : ''})`,
+        `Medicine     : ${rx.medicine || '—'}`,
+        `Dosage       : ${rx.dosage || '—'}`,
+        `Duration     : ${rx.duration || '—'}`,
+        `Instructions : ${rx.instructions || '—'}`,
+        `Follow-up    : ${rx.followUp || '—'}`
+      ];
+      downloadText(`Rx-${pt ? pt.id : 'draft'}.txt`, lines.join('\n'), 'text/plain');
+      showToast('Downloaded prescription sheet.');
+    });
+  }
+  document.querySelectorAll('[data-edit-rx]').forEach(btn => {
+    btn.addEventListener('click', () => openEditPrescriptionModal(Number(btn.dataset.editRx)));
+  });
   document.querySelectorAll('[data-delete-rx]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const id = Number(btn.dataset.deleteRx);
@@ -2805,6 +2945,10 @@ function bindWorkspaceEvents() {
       }
     });
   }
+  const editBillBtn = document.getElementById('edit-bill-btn');
+  if (editBillBtn) {
+    editBillBtn.addEventListener('click', () => openEditBillModal(Number(editBillBtn.dataset.bid)));
+  }
   const delBillBtn = document.getElementById('delete-bill-btn');
   if (delBillBtn) {
     delBillBtn.addEventListener('click', async () => {
@@ -2851,6 +2995,102 @@ function downloadText(filename, content, mime) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+function openEditPrescriptionModal(rxId) {
+  const rx = state.data.prescriptions.find(x => x.id === rxId);
+  if (!rx) return;
+  openModal(`Edit Prescription · Rx #${rx.id}`, `
+    <form id="edit-rx-form" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="field-group"><label>Medicine *</label><input id="erx-med" class="field-input" value="${esc(rx.medicine)}" required /></div>
+      <div class="form-row-2">
+        <div class="field-group"><label>Dosage *</label><input id="erx-dose" class="field-input" value="${esc(rx.dosage)}" required /></div>
+        <div class="field-group"><label>Duration *</label><input id="erx-dur" class="field-input" value="${esc(rx.duration)}" required /></div>
+      </div>
+      <div class="field-group"><label>Instructions *</label><textarea id="erx-inst" class="field-textarea" required>${esc(rx.instructions)}</textarea></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+        <button type="button" class="btn-secondary" id="erx-cancel">Cancel</button>
+        <button type="submit" class="btn-primary">Save changes</button>
+      </div>
+    </form>
+  `);
+  document.getElementById('erx-cancel').addEventListener('click', closeModal);
+  document.getElementById('edit-rx-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/prescriptions/${rx.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          medicine: document.getElementById('erx-med').value.trim(),
+          dosage: document.getElementById('erx-dose').value.trim(),
+          duration: document.getElementById('erx-dur').value.trim(),
+          instructions: document.getElementById('erx-inst').value.trim()
+        })
+      });
+      closeModal();
+      await refreshState();
+      showToast(`Prescription #${rx.id} updated.`);
+      render();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+}
+
+function openEditBillModal(billId) {
+  const b = state.data.bills.find(x => x.id === billId);
+  if (!b) return;
+  openModal(`Edit Invoice · BILL-${b.id}`, `
+    <form id="edit-bill-form" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-row-3">
+        <div class="field-group"><label>Consultation (Rs.)</label><input id="eb-c" class="field-input" type="number" min="0" max="1000000" step="0.01" value="${b.consultationFee}" required /></div>
+        <div class="field-group"><label>Medicine (Rs.)</label><input id="eb-m" class="field-input" type="number" min="0" max="1000000" step="0.01" value="${b.medicineFee}" required /></div>
+        <div class="field-group"><label>Lab / Test (Rs.)</label><input id="eb-t" class="field-input" type="number" min="0" max="1000000" step="0.01" value="${b.testFee}" required /></div>
+      </div>
+      <div class="field-group"><label>Payment status</label>
+        <select id="eb-status" class="field-select">
+          <option value="unpaid" ${!b.paid ? 'selected' : ''}>Unpaid</option>
+          <option value="paid" ${b.paid ? 'selected' : ''}>Paid</option>
+        </select>
+      </div>
+      <div class="summary-kv" style="padding:8px 0;border-top:1px solid var(--border-card);">
+        <span class="k">Updated Total</span>
+        <span class="v" id="eb-total" style="font-size:18px;font-weight:600;">${formatRs(b.total)}</span>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+        <button type="button" class="btn-secondary" id="eb-cancel">Cancel</button>
+        <button type="submit" class="btn-primary">Save invoice</button>
+      </div>
+    </form>
+  `);
+  const updateTotal = () => {
+    const t = (parseFloat(document.getElementById('eb-c').value) || 0)
+      + (parseFloat(document.getElementById('eb-m').value) || 0)
+      + (parseFloat(document.getElementById('eb-t').value) || 0);
+    document.getElementById('eb-total').textContent = formatRs(t);
+  };
+  ['eb-c', 'eb-m', 'eb-t'].forEach(id => document.getElementById(id).addEventListener('input', updateTotal));
+  document.getElementById('eb-cancel').addEventListener('click', closeModal);
+  document.getElementById('edit-bill-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/bills/${b.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          consultationFee: document.getElementById('eb-c').value,
+          medicineFee: document.getElementById('eb-m').value,
+          testFee: document.getElementById('eb-t').value,
+          status: document.getElementById('eb-status').value
+        })
+      });
+      closeModal();
+      await refreshState();
+      showToast(`Invoice BILL-${b.id} updated.`);
+      render();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
 }
 
 function openEditRecordModal(recordId) {
@@ -3011,6 +3251,20 @@ function openCommandPalette() {
     state.data.doctors.forEach(d => {
       if (!term || d.name.toLowerCase().includes(term) || String(d.id).includes(term) || d.specialization.toLowerCase().includes(term)) {
         items.push({ label: `Dr. ${d.name} (#${d.id})`, sub: `Doctor · ${d.specialization}`, action: () => { closeModal(); navigate('doctor-appts', { doctorId: d.id }); } });
+      }
+    });
+    state.data.appointments.forEach(a => {
+      const pt = getPatient(a.patientId);
+      const label = `APT-${a.id} · ${pt ? pt.name : 'PT-' + a.patientId}`;
+      if (term && (label.toLowerCase().includes(term) || a.reason.toLowerCase().includes(term) || a.date.includes(term))) {
+        items.push({ label, sub: `Appointment · ${a.date} ${a.time}`, action: () => { closeModal(); state.selectedCancelApptId = a.id; state.cancelTab = a.status === 'Completed' ? 'completed' : 'upcoming'; navigate('appt-cancel'); } });
+      }
+    });
+    state.data.bills.forEach(b => {
+      const pt = getPatient(b.patientId);
+      const label = `BILL-${b.id} · ${pt ? pt.name : 'PT-' + b.patientId}`;
+      if (term && (label.toLowerCase().includes(term) || String(b.id).includes(term))) {
+        items.push({ label, sub: `Invoice · ${formatRs(b.total)} (${b.paid ? 'Paid' : 'Unpaid'})`, action: () => { closeModal(); state.selectedBillId = b.id; navigate('bill-view'); } });
       }
     });
     const box = document.getElementById('cmd-results');

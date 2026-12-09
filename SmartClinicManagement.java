@@ -527,6 +527,7 @@ public class SmartClinicManagement {
                     qualification);
 
             doctors.add(doctor);
+            saveDataToDisk();
 
             showSuccess("Doctor added successfully.");
             System.out.println("   " + CYAN + "Doctor ID: " + doctor.getId() + RESET);
@@ -597,6 +598,7 @@ public class SmartClinicManagement {
         if ("yes".equalsIgnoreCase(confirm)) {
 
             doctors.remove(doctor);
+            saveDataToDisk();
 
             showSuccess("Doctor deleted successfully.");
 
@@ -639,6 +641,7 @@ public class SmartClinicManagement {
                     address);
 
             patients.add(patient);
+            saveDataToDisk();
 
             showSuccess("Patient registered successfully.");
             System.out.println("   " + CYAN + "Patient ID: " + patient.getId() + RESET);
@@ -776,6 +779,8 @@ public class SmartClinicManagement {
                 reason);
 
         appointments.add(appointment);
+        appointmentStatuses.put(appointment.getId(), "Confirmed");
+        saveDataToDisk();
 
         showSuccess("Appointment booked successfully for " + patient.getName() + " with Dr. "
                 + doctor.getName() + ".");
@@ -838,6 +843,8 @@ public class SmartClinicManagement {
         if ("yes".equalsIgnoreCase(confirm)) {
 
             appointments.remove(appointment);
+            appointmentStatuses.remove(id);
+            saveDataToDisk();
 
             showSuccess("Appointment cancelled successfully.");
 
@@ -878,6 +885,7 @@ public class SmartClinicManagement {
                 notes);
 
         medicalRecords.add(record);
+        saveDataToDisk();
 
         showSuccess("Medical record added for " + patient.getName() + ".");
     }
@@ -915,6 +923,7 @@ public class SmartClinicManagement {
                 instructions);
 
         prescriptions.add(prescription);
+        saveDataToDisk();
 
         showSuccess("Prescription created successfully for " + patient.getName() + ".");
         prescription.displayInfo();
@@ -953,6 +962,7 @@ public class SmartClinicManagement {
                 total);
 
         bills.add(bill);
+        saveDataToDisk();
 
         showSuccess("Bill generated successfully for " + patient.getName() + ".");
         bill.displayInfo();
@@ -1346,6 +1356,8 @@ public class SmartClinicManagement {
                     handlePatientsApi(method, path, reqBody, out);
                 } else if ("/api/appointments/status".equals(path)) {
                     handleAppointmentStatusApi(method, reqBody, out);
+                } else if ("/api/appointments/clear-cancelled".equals(path)) {
+                    handleClearCancelledApi(method, out);
                 } else if ("/api/appointments".equals(path) || path.startsWith("/api/appointments/")) {
                     handleAppointmentsApi(method, path, reqBody, out);
                 } else if ("/api/records".equals(path) || path.startsWith("/api/records/")) {
@@ -1356,6 +1368,8 @@ public class SmartClinicManagement {
                     handleBillPayApi(method, reqBody, out);
                 } else if ("/api/bills".equals(path) || path.startsWith("/api/bills/")) {
                     handleBillsApi(method, path, reqBody, out);
+                } else if ("/api/backup/restore".equals(path)) {
+                    handleRestoreBackupApi(method, reqBody, out);
                 } else if ("/api/backup".equals(path)) {
                     saveDataToDisk();
                     Path bp = Paths.get("clinic_data.txt");
@@ -1989,6 +2003,36 @@ public class SmartClinicManagement {
             sendJson(out, 201, "{\"ok\":true,\"prescription\":" + prescriptionToJson(p) + "}");
             return;
         }
+        if ("PUT".equalsIgnoreCase(method)) {
+            int id = extractTrailingId(path);
+            Prescription target = null;
+            for (Prescription p : prescriptions) {
+                if (((Number) getFieldValue(p, "id")).intValue() == id) {
+                    target = p;
+                    break;
+                }
+            }
+            if (target == null) {
+                sendJson(out, 404, "{\"error\":\"Prescription not found with ID " + id + ".\"}");
+                return;
+            }
+            Map<String, String> body = parseJsonObject(reqBody);
+            String medicine = safeStr(body.get("medicine")).trim();
+            String dosage = safeStr(body.get("dosage")).trim();
+            String duration = safeStr(body.get("duration")).trim();
+            String instructions = safeStr(body.get("instructions")).trim();
+            if (medicine.isEmpty() || dosage.isEmpty() || duration.isEmpty() || instructions.isEmpty()) {
+                sendJson(out, 400, "{\"error\":\"Medicine, dosage, duration, and instructions are required.\"}");
+                return;
+            }
+            setFieldValue(target, "medicine", medicine);
+            setFieldValue(target, "dosage", dosage);
+            setFieldValue(target, "duration", duration);
+            setFieldValue(target, "instructions", instructions);
+            saveDataToDisk();
+            sendJson(out, 200, "{\"ok\":true,\"prescription\":" + prescriptionToJson(target) + "}");
+            return;
+        }
         if ("DELETE".equalsIgnoreCase(method)) {
             int id = extractTrailingId(path);
             Prescription target = null;
@@ -2048,6 +2092,49 @@ public class SmartClinicManagement {
             sendJson(out, 201, "{\"ok\":true,\"bill\":" + billToJson(bill) + "}");
             return;
         }
+        if ("PUT".equalsIgnoreCase(method)) {
+            int id = extractTrailingId(path);
+            Bill target = null;
+            for (Bill b : bills) {
+                if (((Number) getFieldValue(b, "id")).intValue() == id) {
+                    target = b;
+                    break;
+                }
+            }
+            if (target == null) {
+                sendJson(out, 404, "{\"error\":\"Bill not found with ID " + id + ".\"}");
+                return;
+            }
+            Map<String, String> body = parseJsonObject(reqBody);
+            double consultationFee, medicineFee, testFee;
+            try {
+                consultationFee = Double.parseDouble(safeStr(body.get("consultationFee")).trim());
+                medicineFee = Double.parseDouble(safeStr(body.get("medicineFee")).trim());
+                testFee = Double.parseDouble(safeStr(body.get("testFee")).trim());
+            } catch (NumberFormatException e) {
+                sendJson(out, 400, "{\"error\":\"Please enter valid numeric amounts.\"}");
+                return;
+            }
+            if (consultationFee < 0 || medicineFee < 0 || testFee < 0
+                    || consultationFee > 1000000 || medicineFee > 1000000 || testFee > 1000000) {
+                sendJson(out, 400, "{\"error\":\"Fees must be between 0 and 1,000,000.\"}");
+                return;
+            }
+            double total = consultationFee + medicineFee + testFee;
+            setFieldValue(target, "consultationFee", consultationFee);
+            setFieldValue(target, "medicineFee", medicineFee);
+            setFieldValue(target, "testFee", testFee);
+            setFieldValue(target, "total", total);
+            String st = safeStr(body.get("status")).trim();
+            if ("paid".equalsIgnoreCase(st)) {
+                paidBillIds.add(id);
+            } else if ("unpaid".equalsIgnoreCase(st)) {
+                paidBillIds.remove(id);
+            }
+            saveDataToDisk();
+            sendJson(out, 200, "{\"ok\":true,\"bill\":" + billToJson(target) + "}");
+            return;
+        }
         if ("DELETE".equalsIgnoreCase(method)) {
             int id = extractTrailingId(path);
             Bill target = null;
@@ -2091,6 +2178,67 @@ public class SmartClinicManagement {
         }
         saveDataToDisk();
         sendJson(out, 200, "{\"ok\":true,\"id\":" + id + ",\"paid\":" + markPaid + "}");
+    }
+
+    static void handleClearCancelledApi(String method, OutputStream out) throws IOException {
+        if (!"POST".equalsIgnoreCase(method)) {
+            sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
+            return;
+        }
+        int cleared = cancelledAppointmentsLog.size();
+        cancelledAppointmentsLog.clear();
+        saveDataToDisk();
+        sendJson(out, 200, "{\"ok\":true,\"cleared\":" + cleared + "}");
+    }
+
+    static void handleRestoreBackupApi(String method, String reqBody, OutputStream out) throws IOException {
+        if (!"POST".equalsIgnoreCase(method)) {
+            sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
+            return;
+        }
+        if (reqBody == null || reqBody.trim().isEmpty()) {
+            sendJson(out, 400, "{\"error\":\"Backup file is empty.\"}");
+            return;
+        }
+        String[] lines = reqBody.replace("\r", "").split("\n");
+        boolean hasRecognizedLine = false;
+        for (String line : lines) {
+            if (line.startsWith("COUNTERS\t") || line.startsWith("DOC\t") || line.startsWith("PAT\t")
+                    || line.startsWith("APT\t") || line.startsWith("REC\t") || line.startsWith("RX\t")
+                    || line.startsWith("BILL\t") || line.startsWith("CANCEL\t")) {
+                hasRecognizedLine = true;
+                break;
+            }
+        }
+        if (!hasRecognizedLine) {
+            sendJson(out, 400, "{\"error\":\"Invalid backup format. Please upload a clinic_data_backup.txt file.\"}");
+            return;
+        }
+        try {
+            Files.write(Paths.get("clinic_data.txt"), reqBody.getBytes(StandardCharsets.UTF_8));
+            doctors.clear();
+            patients.clear();
+            appointments.clear();
+            medicalRecords.clear();
+            prescriptions.clear();
+            bills.clear();
+            paidBillIds.clear();
+            appointmentStatuses.clear();
+            cancelledAppointmentsLog.clear();
+            patientIdCounter = 1001;
+            doctorIdCounter = 101;
+            appointmentIdCounter = 5001;
+            prescriptionIdCounter = 7001;
+            recordIdCounter = 8001;
+            billIdCounter = 9001;
+            loadDataFromDisk();
+            sendJson(out, 200, "{\"ok\":true,\"doctors\":" + doctors.size()
+                    + ",\"patients\":" + patients.size()
+                    + ",\"appointments\":" + appointments.size()
+                    + ",\"bills\":" + bills.size() + "}");
+        } catch (Exception e) {
+            sendJson(out, 500, "{\"error\":\"Failed to restore backup: " + escapeJson(e.getMessage()) + "\"}");
+        }
     }
 
     // ---- JSON & Reflection Helpers (No Extra Classes) ----------

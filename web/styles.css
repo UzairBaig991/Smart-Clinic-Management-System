@@ -1404,6 +1404,35 @@ button, input, select, textarea {
   font-size: 13px;
 }
 
+.timeline-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.timeline-stat {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timeline-stat span {
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.timeline-stat strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 @media print {
   .sidebar, .top-bar, .page-heading-row, .no-print {
     display: none !important;
