@@ -1007,12 +1007,21 @@ public class SmartClinicManagement {
         printStat("Generated Bills", bills.size());
 
         double revenue = 0;
+        double paidRevenue = 0;
         for (Bill bill : bills) {
             revenue += bill.getTotal();
+            int bid = ((Number) getFieldValue(bill, "id")).intValue();
+            if (paidBillIds.contains(bid)) {
+                paidRevenue += bill.getTotal();
+            }
         }
 
         System.out.println("   " + CYAN + pad("Total Revenue", 20, '.') + RESET + BOLD
                 + String.format("Rs. %.2f", revenue) + RESET);
+        System.out.println("   " + CYAN + pad("Paid Revenue", 20, '.') + RESET + GREEN
+                + String.format("Rs. %.2f", paidRevenue) + RESET);
+        System.out.println("   " + CYAN + pad("Pending Balance", 20, '.') + RESET + YELLOW
+                + String.format("Rs. %.2f", Math.max(0.0, revenue - paidRevenue)) + RESET);
     }
 
     static void printStat(String label, int value) {
@@ -1370,6 +1379,8 @@ public class SmartClinicManagement {
                     handleBillsApi(method, path, reqBody, out);
                 } else if ("/api/backup/restore".equals(path)) {
                     handleRestoreBackupApi(method, reqBody, out);
+                } else if ("/api/data/reset".equals(path)) {
+                    handleResetAllDataApi(method, out);
                 } else if ("/api/backup".equals(path)) {
                     saveDataToDisk();
                     Path bp = Paths.get("clinic_data.txt");
@@ -1580,8 +1591,18 @@ public class SmartClinicManagement {
                 return;
             }
             doctors.remove(doctor);
+            int removedAppts = 0;
+            java.util.Iterator<Appointment> it = appointments.iterator();
+            while (it.hasNext()) {
+                Appointment a = it.next();
+                if (a.getDoctorId() == id) {
+                    appointmentStatuses.remove(a.getId());
+                    it.remove();
+                    removedAppts++;
+                }
+            }
             saveDataToDisk();
-            sendJson(out, 200, "{\"ok\":true,\"deletedId\":" + id + "}");
+            sendJson(out, 200, "{\"ok\":true,\"deletedId\":" + id + ",\"removedAppointments\":" + removedAppts + "}");
             return;
         }
         sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
@@ -1709,8 +1730,18 @@ public class SmartClinicManagement {
                 return;
             }
             patients.remove(patient);
+            int removedAppts = 0;
+            java.util.Iterator<Appointment> it = appointments.iterator();
+            while (it.hasNext()) {
+                Appointment a = it.next();
+                if (a.getPatientId() == id) {
+                    appointmentStatuses.remove(a.getId());
+                    it.remove();
+                    removedAppts++;
+                }
+            }
             saveDataToDisk();
-            sendJson(out, 200, "{\"ok\":true,\"deletedId\":" + id + "}");
+            sendJson(out, 200, "{\"ok\":true,\"deletedId\":" + id + ",\"removedAppointments\":" + removedAppts + "}");
             return;
         }
         sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
@@ -1759,6 +1790,14 @@ public class SmartClinicManagement {
                     sendJson(out, 409, "{\"error\":\"Dr. " + escapeJson(doctor.getName())
                             + " already has an appointment on " + escapeJson(date)
                             + " at " + escapeJson(time) + ". Please choose another slot.\"}");
+                    return;
+                }
+                if (a.getPatientId() == patientId
+                        && a.getDate().equalsIgnoreCase(date)
+                        && a.getTime().equalsIgnoreCase(time)) {
+                    sendJson(out, 409, "{\"error\":\"" + escapeJson(patient.getName())
+                            + " already has another appointment on " + escapeJson(date)
+                            + " at " + escapeJson(time) + ".\"}");
                     return;
                 }
             }
@@ -1810,6 +1849,13 @@ public class SmartClinicManagement {
                     sendJson(out, 409, "{\"error\":\"Dr. " + escapeJson(doctor.getName())
                             + " already has an appointment on " + escapeJson(date)
                             + " at " + escapeJson(time) + ".\"}");
+                    return;
+                }
+                if (a.getId() != id && a.getPatientId() == appointment.getPatientId()
+                        && a.getDate().equalsIgnoreCase(date)
+                        && a.getTime().equalsIgnoreCase(time)) {
+                    sendJson(out, 409, "{\"error\":\"This patient already has another appointment on "
+                            + escapeJson(date) + " at " + escapeJson(time) + ".\"}");
                     return;
                 }
             }
@@ -2239,6 +2285,33 @@ public class SmartClinicManagement {
         } catch (Exception e) {
             sendJson(out, 500, "{\"error\":\"Failed to restore backup: " + escapeJson(e.getMessage()) + "\"}");
         }
+    }
+
+    static void handleResetAllDataApi(String method, OutputStream out) throws IOException {
+        if (!"POST".equalsIgnoreCase(method)) {
+            sendJson(out, 405, "{\"error\":\"Method not allowed\"}");
+            return;
+        }
+        doctors.clear();
+        patients.clear();
+        appointments.clear();
+        medicalRecords.clear();
+        prescriptions.clear();
+        bills.clear();
+        paidBillIds.clear();
+        appointmentStatuses.clear();
+        cancelledAppointmentsLog.clear();
+        patientIdCounter = 1001;
+        doctorIdCounter = 101;
+        appointmentIdCounter = 5001;
+        prescriptionIdCounter = 7001;
+        recordIdCounter = 8001;
+        billIdCounter = 9001;
+        try {
+            Files.deleteIfExists(Paths.get("clinic_data.txt"));
+        } catch (IOException ignored) {
+        }
+        sendJson(out, 200, "{\"ok\":true}");
     }
 
     // ---- JSON & Reflection Helpers (No Extra Classes) ----------

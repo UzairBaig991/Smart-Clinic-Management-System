@@ -56,10 +56,10 @@ const state = {
   regErrors: {},
   regDraft: { name: '', email: '', phone: '', age: '', gender: 'Male', address: '', consent: true },
 
-  // Booking state
-  calYear: 2026,
-  calMonth: 10, // 0-indexed -> November
-  calDay: 25,
+  // Booking state (defaults to today's date)
+  calYear: new Date().getFullYear(),
+  calMonth: new Date().getMonth(),
+  calDay: new Date().getDate(),
   bookingPatientId: null,
   bookingDoctorId: null,
   bookingTime: '09:00 AM',
@@ -69,6 +69,7 @@ const state = {
   // Cancellation state
   cancelTab: 'upcoming',
   selectedCancelApptId: null,
+  apptSearch: '',
 
   // Doctor appointments state
   activeDoctorId: null,
@@ -79,10 +80,13 @@ const state = {
   recordPatientId: null,
   recordDoctorId: null,
   editingRecordId: null,
+  recSearch: '',
 
   // Prescription state
   rxPatientId: null,
   rxDoctorId: null,
+  rxScope: 'patient',
+  rxSearch: '',
   rxDraft: {
     medicine: '',
     dosage: '',
@@ -623,19 +627,33 @@ function renderStatsScreen() {
   const maxBar = Math.max(...dayCounts, 1);
   const peakIdx = dayCounts.indexOf(Math.max(...dayCounts));
 
+  const unpaidBills = state.data.bills.filter(b => !b.paid);
+  const unpaidTotal = unpaidBills.reduce((s, b) => s + Number(b.total || 0), 0);
+  const maxDocVisits = Math.max(1, ...doctors.map(d => appointments.filter(a => a.doctorId === d.id).length));
+
   return `
     <div class="controls-row">
       <span class="eyebrow-date">LIVE SYSTEM METRICS · ${stats.totalMedicalRecords} RECORDS · ${stats.totalPrescriptions} PRESCRIPTIONS</span>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn-secondary" id="refresh-stats-btn">Refresh</button>
         <button class="btn-secondary" id="backup-data-btn">Download backup</button>
         <button class="btn-secondary" id="restore-backup-btn">Restore backup</button>
         <input type="file" id="restore-backup-input" accept=".txt" style="display:none;" />
         <button class="btn-secondary" id="export-clinic-report-btn">Export report</button>
-        <button class="btn-secondary" data-nav="doctors">+ Add doctor</button>
-        <button class="btn-secondary" data-nav="patient-register">+ Register patient</button>
+        ${state.session?.role === 'admin' ? `<button class="btn-secondary" style="color:var(--danger);" id="reset-all-data-btn">Reset data</button>` : ''}
         <button class="btn-primary" data-nav="appt-book">Book appointment</button>
       </div>
     </div>
+
+    ${unpaidBills.length > 0 ? `
+      <div class="banner-warn">
+        <div class="banner-warn-col">
+          <strong>${unpaidBills.length} unpaid ${unpaidBills.length === 1 ? 'invoice' : 'invoices'} totaling ${formatRs(unpaidTotal)}</strong>
+          <span>Collect pending balances at reception or review invoices in Billing.</span>
+        </div>
+        <button class="btn-secondary" id="review-unpaid-btn">Review unpaid →</button>
+      </div>
+    ` : ''}
 
     <div class="kpi-grid">
       <div class="kpi-card">
@@ -714,7 +732,31 @@ function renderStatsScreen() {
 
     <div class="card" style="padding:18px 24px 12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="font-size:16px;font-weight:600;color:var(--ink);">Upcoming appointments</h3>
+        <h3 style="font-size:16px;font-weight:600;color:var(--ink);">Doctor workload &amp; specialty overview</h3>
+        <button class="link-btn" data-nav="doctors">Manage care team →</button>
+      </div>
+      ${doctors.length === 0 ? `<div class="empty-state">No doctors registered yet. Add a doctor to see workload analytics.</div>` : `
+        <div class="workload-grid">
+          ${doctors.map(d => {
+            const docAppts = appointments.filter(a => a.doctorId === d.id);
+            const docDone = docAppts.filter(a => a.status === 'Completed').length;
+            const pct = Math.round((docAppts.length / maxDocVisits) * 100);
+            return `
+              <div class="workload-card" data-doc-schedule="${d.id}" title="Click to open Dr. ${esc(d.name)}'s schedule">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="font-size:13px;color:var(--ink);">Dr. ${esc(d.name)}</strong>
+                  <span class="pill pill-green">${docAppts.length} ${docAppts.length === 1 ? 'visit' : 'visits'}</span>
+                </div>
+                <div style="font-size:11px;color:var(--muted);">${esc(d.specialization)} · ${docDone} completed</div>
+                <div class="progress-track"><div class="progress-bar" style="width:${docAppts.length ? Math.max(12, pct) : 0}%;"></div></div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+    </div>
+
+    <div class="card" style="padding:18px 24px 12px;">
         <button class="link-btn" data-nav="appt-cancel">View all appointments →</button>
       </div>
       ${appointments.length === 0 ? `<div class="empty-state">No appointments scheduled yet. Click "Book appointment" to schedule one.</div>` : `
@@ -1219,6 +1261,13 @@ function renderAppointmentBookingScreen() {
           </div>
         </div>
 
+        <div class="chip-row">
+          <button type="button" class="preset-chip" data-reason-chip="Routine checkup">Routine checkup</button>
+          <button type="button" class="preset-chip" data-reason-chip="Follow-up visit">Follow-up visit</button>
+          <button type="button" class="preset-chip" data-reason-chip="Lab test review">Lab test review</button>
+          <button type="button" class="preset-chip" data-reason-chip="General consultation">General consultation</button>
+        </div>
+
         ${(patients.length === 0 || doctors.length === 0) ? `
           <div class="banner-warn">
             <div class="banner-warn-col">
@@ -1237,16 +1286,21 @@ function renderAppointmentBookingScreen() {
             <div class="calendar-header">
               <h4>${MONTHS[state.calMonth]} ${state.calYear}</h4>
               <div class="cal-nav">
+                <button type="button" id="cal-today" style="width:auto;padding:0 8px;font-size:11px;">Today</button>
                 <button type="button" id="cal-prev">‹</button>
                 <button type="button" id="cal-next">›</button>
               </div>
             </div>
             <div class="cal-grid">
               ${WEEKDAYS.map(w => `<div class="cal-weekday">${w}</div>`).join('')}
-              ${calCells.map(c => `
-                <button type="button" class="cal-day ${c.outside ? 'outside' : ''} ${!c.outside && c.day === state.calDay ? 'selected' : ''}"
-                        ${c.outside ? 'disabled' : `data-cal-day="${c.day}"`}>${c.day}</button>
-              `).join('')}
+              ${calCells.map(c => {
+                const cellDate = !c.outside ? `${pad2(c.day)}-${pad2(state.calMonth + 1)}-${state.calYear}` : '';
+                const hasAppt = !c.outside && appointments.some(a => a.doctorId === Number(state.bookingDoctorId) && a.date === cellDate);
+                return `
+                  <button type="button" class="cal-day ${c.outside ? 'outside' : ''} ${!c.outside && c.day === state.calDay ? 'selected' : ''} ${hasAppt ? 'has-appts' : ''}"
+                          ${c.outside ? 'disabled' : `data-cal-day="${c.day}"`}>${c.day}</button>
+                `;
+              }).join('')}
             </div>
           </div>
 
@@ -1320,6 +1374,18 @@ function renderAppointmentCancelScreen() {
   } else {
     list = cancelledAppointments;
   }
+  const aq = state.apptSearch.trim().toLowerCase();
+  if (aq) {
+    list = list.filter(a => {
+      const p = getPatient(a.patientId);
+      const d = getDoctor(a.doctorId);
+      return String(a.id).includes(aq)
+        || (p && p.name.toLowerCase().includes(aq))
+        || (d && d.name.toLowerCase().includes(aq))
+        || (a.date || '').toLowerCase().includes(aq)
+        || (a.reason || '').toLowerCase().includes(aq);
+    });
+  }
 
   let selected = tab !== 'cancelled'
     ? (list.find(a => a.id === state.selectedCancelApptId) || list[0] || null)
@@ -1336,9 +1402,12 @@ function renderAppointmentCancelScreen() {
         <button class="role-tab ${tab === 'completed' ? 'active' : ''}" data-cancel-tab="completed">Completed (${appointments.filter(a => a.status === 'Completed').length})</button>
         <button class="role-tab ${tab === 'cancelled' ? 'active' : ''}" data-cancel-tab="cancelled">Cancelled (${cancelledAppointments.length})</button>
       </div>
-      <div style="display:flex;gap:12px;">
-        ${tab === 'cancelled' && cancelledAppointments.length > 0 ? `<button class="btn-secondary" style="color:var(--danger);" id="clear-cancelled-btn">Clear cancelled history</button>` : ''}
-        <button class="btn-primary" data-nav="appt-book">+ Book appointment</button>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <input id="appt-search-input" class="field-input" style="height:40px;width:230px;font-size:12px;" type="text"
+               value="${esc(state.apptSearch)}" placeholder="Search ID, patient, doctor, date..." />
+        <button class="btn-secondary" id="export-appts-btn" style="height:40px;">Export CSV</button>
+        ${tab === 'cancelled' && cancelledAppointments.length > 0 ? `<button class="btn-secondary" style="color:var(--danger);height:40px;" id="clear-cancelled-btn">Clear cancelled history</button>` : ''}
+        <button class="btn-primary" style="height:40px;" data-nav="appt-book">+ Book appointment</button>
       </div>
     </div>
 
@@ -1529,9 +1598,14 @@ function renderDoctorAppointmentsScreen() {
           <button type="button" class="btn-primary btn-full" id="start-consult-btn" data-pid="${selPatient.id}" data-did="${doc.id}">
             Start consultation →
           </button>
-          <button type="button" class="btn-secondary btn-full" id="doc-view-history-btn" data-pid="${selPatient.id}">
-            View medical history
-          </button>
+          <div style="display:flex;gap:10px;">
+            <button type="button" class="btn-secondary" style="flex:1;" id="doc-view-history-btn" data-pid="${selPatient.id}">
+              View timeline
+            </button>
+            <button type="button" class="btn-secondary" style="flex:1;" id="doc-create-bill-btn" data-pid="${selPatient.id}">
+              Generate bill
+            </button>
+          </div>
           <span style="font-size:10px;color:var(--muted);">Patient records open in your clinical workspace.</span>
         `}
       </div>
@@ -1550,9 +1624,25 @@ function renderMedicalRecordScreen() {
   if (p) state.recordPatientId = p.id;
   if (d) state.recordDoctorId = d.id;
 
-  const history = p ? medicalRecords.filter(r => r.patientId === p.id).reverse() : [];
+  const allHistory = p ? medicalRecords.filter(r => r.patientId === p.id).reverse() : [];
+  const rq = state.recSearch.trim().toLowerCase();
+  const history = rq
+    ? allHistory.filter(r => r.diagnosis.toLowerCase().includes(rq) || r.symptoms.toLowerCase().includes(rq) || r.notes.toLowerCase().includes(rq) || String(r.id).includes(rq))
+    : allHistory;
 
   return `
+    ${(patients.length === 0 || doctors.length === 0) ? `
+      <div class="banner-warn">
+        <div class="banner-warn-col">
+          <strong>Add at least one patient and one doctor before creating medical records.</strong>
+          <span>Use the quick actions to register a patient or add a doctor first.</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          ${patients.length === 0 ? `<button type="button" class="btn-secondary" data-nav="patient-register">+ Register patient</button>` : ''}
+          ${doctors.length === 0 ? `<button type="button" class="btn-secondary" data-nav="doctors">+ Add doctor</button>` : ''}
+        </div>
+      </div>
+    ` : ''}
     <div class="card" style="padding:16px 24px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
         <div>
@@ -1623,15 +1713,19 @@ function renderMedicalRecordScreen() {
           </label>
         </div>
 
-        <div class="card" style="display:flex;flex-direction:column;gap:16px;">
-          <h3 style="font-size:17px;font-weight:600;color:var(--ink);">Recent history (${history.length})</h3>
-          ${history.length === 0 ? `<p style="font-size:12px;color:var(--muted);">No medical records recorded for this patient yet.</p>` : history.slice(0, 6).map(r => {
+        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <h3 style="font-size:17px;font-weight:600;color:var(--ink);">Recent history (${history.length})</h3>
+          </div>
+          ${allHistory.length > 0 ? `<input id="rec-search-input" class="field-input" style="height:36px;font-size:12px;" type="text" value="${esc(state.recSearch)}" placeholder="Filter diagnosis, symptoms, notes..." />` : ''}
+          ${history.length === 0 ? `<p style="font-size:12px;color:var(--muted);">No medical records found for this patient.</p>` : history.slice(0, 8).map(r => {
             const doc = getDoctor(r.doctorId);
             return `
               <div style="display:flex;flex-direction:column;gap:5px;padding-bottom:12px;border-bottom:1px solid var(--border-card);">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                   <span style="font-size:11px;font-weight:500;color:var(--primary);">Record #${r.id}</span>
                   <div style="display:flex;gap:10px;">
+                    <button type="button" class="link-btn" style="font-size:11px;" data-download-record="${r.id}">Export</button>
                     <button type="button" class="link-btn" style="font-size:11px;" data-edit-record="${r.id}">Edit</button>
                     <button type="button" class="link-btn" style="font-size:11px;color:var(--danger);" data-delete-record="${r.id}">Delete</button>
                   </div>
@@ -1660,7 +1754,19 @@ function renderPrescriptionScreen() {
   if (d) state.rxDoctorId = d.id;
 
   const rx = state.rxDraft;
-  const patientRx = p ? prescriptions.filter(item => item.patientId === p.id).reverse() : [];
+  const rxBase = state.rxScope === 'all'
+    ? [...prescriptions].reverse()
+    : (p ? prescriptions.filter(item => item.patientId === p.id).reverse() : []);
+  const rxQ = state.rxSearch.trim().toLowerCase();
+  const patientRx = rxQ
+    ? rxBase.filter(item => {
+        const pt = getPatient(item.patientId);
+        return item.medicine.toLowerCase().includes(rxQ)
+          || item.dosage.toLowerCase().includes(rxQ)
+          || String(item.id).includes(rxQ)
+          || (pt && pt.name.toLowerCase().includes(rxQ));
+      })
+    : rxBase;
 
   return `
     <div class="card" style="padding:16px 24px;">
@@ -1726,22 +1832,34 @@ function renderPrescriptionScreen() {
           </div>
         </form>
 
-        ${patientRx.length > 0 ? `
+        ${prescriptions.length > 0 ? `
           <div class="divider"></div>
-          <h4 style="font-size:14px;font-weight:600;color:var(--ink);">Issued prescriptions for ${esc(p.name)}</h4>
-          ${patientRx.map(item => `
-            <div style="background:var(--bg-canvas);border-radius:8px;padding:12px 14px;font-size:12px;display:flex;justify-content:space-between;gap:12px;">
-              <div>
-                <strong>#${item.id} · ${esc(item.medicine)}</strong>
-                <div style="color:var(--muted);margin-top:3px;">${esc(item.dosage)} · ${esc(item.duration)} — ${esc(item.instructions)}</div>
-              </div>
-              <div style="display:flex;align-items:center;gap:10px;">
-                <span class="pill pill-green">Signed</span>
-                <button type="button" class="link-btn" style="font-size:11px;" data-edit-rx="${item.id}">Edit</button>
-                <button type="button" class="link-btn" style="font-size:11px;color:var(--danger);" data-delete-rx="${item.id}">Delete</button>
-              </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h4 style="font-size:14px;font-weight:600;color:var(--ink);">
+              ${state.rxScope === 'all' ? `All clinic prescriptions (${patientRx.length})` : `Prescriptions for ${esc(p ? p.name : '—')} (${patientRx.length})`}
+            </h4>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button type="button" class="preset-chip ${state.rxScope === 'patient' ? 'active-chip' : ''}" data-rx-scope="patient">This patient</button>
+              <button type="button" class="preset-chip ${state.rxScope === 'all' ? 'active-chip' : ''}" data-rx-scope="all">All (${prescriptions.length})</button>
             </div>
-          `).join('')}
+          </div>
+          <input id="rx-search-input" class="field-input" style="height:36px;font-size:12px;" type="text" value="${esc(state.rxSearch)}" placeholder="Search medicine, dosage, patient, or Rx ID..." />
+          ${patientRx.length === 0 ? `<p style="font-size:12px;color:var(--muted);">No matching prescriptions.</p>` : patientRx.map(item => {
+            const pt = getPatient(item.patientId);
+            return `
+              <div style="background:var(--bg-canvas);border-radius:8px;padding:12px 14px;font-size:12px;display:flex;justify-content:space-between;gap:12px;">
+                <div>
+                  <strong>#${item.id} · ${esc(item.medicine)}</strong>${state.rxScope === 'all' ? ` <span style="color:var(--muted);">(${esc(pt ? pt.name : 'PT-' + item.patientId)})</span>` : ''}
+                  <div style="color:var(--muted);margin-top:3px;">${esc(item.dosage)} · ${esc(item.duration)} — ${esc(item.instructions)}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="pill pill-green">Signed</span>
+                  <button type="button" class="link-btn" style="font-size:11px;" data-edit-rx="${item.id}">Edit</button>
+                  <button type="button" class="link-btn" style="font-size:11px;color:var(--danger);" data-delete-rx="${item.id}">Delete</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
         ` : ''}
       </div>
 
@@ -2218,6 +2336,29 @@ function bindWorkspaceEvents() {
     });
   }
 
+  const reviewUnpaidBtn = document.getElementById('review-unpaid-btn');
+  if (reviewUnpaidBtn) {
+    reviewUnpaidBtn.addEventListener('click', () => {
+      state.billFilter = 'unpaid';
+      navigate('bill-view');
+    });
+  }
+
+  const resetAllBtn = document.getElementById('reset-all-data-btn');
+  if (resetAllBtn) {
+    resetAllBtn.addEventListener('click', async () => {
+      if (!confirm('Reset ALL clinic data (doctors, patients, appointments, records, prescriptions, and bills)? This cannot be undone unless you downloaded a backup.')) return;
+      try {
+        await api('/api/data/reset', { method: 'POST', body: '{}' });
+        await refreshState();
+        showToast('All clinic data has been reset.');
+        render();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  }
+
   document.querySelectorAll('[data-open-appt]').forEach(row => {
     row.addEventListener('click', () => {
       state.selectedCancelApptId = Number(row.dataset.openAppt);
@@ -2499,6 +2640,23 @@ function bindWorkspaceEvents() {
       if (sr) sr.textContent = state.bookingReason || '—';
     });
   }
+  const calToday = document.getElementById('cal-today');
+  if (calToday) calToday.addEventListener('click', () => {
+    const now = new Date();
+    state.calYear = now.getFullYear();
+    state.calMonth = now.getMonth();
+    state.calDay = now.getDate();
+    render();
+  });
+  document.querySelectorAll('[data-reason-chip]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.bookingReason = btn.dataset.reasonChip;
+      const inp = document.getElementById('book-reason');
+      if (inp) inp.value = state.bookingReason;
+      const sr = document.getElementById('summary-reason');
+      if (sr) sr.textContent = state.bookingReason;
+    });
+  });
   const calPrev = document.getElementById('cal-prev');
   if (calPrev) calPrev.addEventListener('click', () => {
     state.calMonth--;
@@ -2543,6 +2701,29 @@ function bindWorkspaceEvents() {
   }
 
   // Screen 07: Appointment cancellation
+  const apptSearch = document.getElementById('appt-search-input');
+  if (apptSearch) {
+    apptSearch.addEventListener('input', (e) => {
+      state.apptSearch = e.target.value;
+      render();
+      const inp = document.getElementById('appt-search-input');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+  }
+  const exportApptsBtn = document.getElementById('export-appts-btn');
+  if (exportApptsBtn) {
+    exportApptsBtn.addEventListener('click', () => {
+      const rows = [['Appointment ID', 'Date', 'Time', 'Patient', 'Doctor', 'Reason', 'Status']];
+      state.data.appointments.forEach(a => {
+        const pt = getPatient(a.patientId);
+        const dr = getDoctor(a.doctorId);
+        rows.push([a.id, a.date, a.time, pt ? pt.name : 'PT-' + a.patientId, dr ? 'Dr. ' + dr.name : '#' + a.doctorId, a.reason, a.status]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadText('appointments.csv', csv, 'text/csv');
+      showToast('Exported appointments.csv');
+    });
+  }
   document.querySelectorAll('[data-cancel-tab]').forEach(btn => {
     btn.addEventListener('click', () => { state.cancelTab = btn.dataset.cancelTab; render(); });
   });
@@ -2638,6 +2819,10 @@ function bindWorkspaceEvents() {
   if (docHistBtn) {
     docHistBtn.addEventListener('click', () => showPatientRecordsModal(Number(docHistBtn.dataset.pid)));
   }
+  const docBillBtn = document.getElementById('doc-create-bill-btn');
+  if (docBillBtn) {
+    docBillBtn.addEventListener('click', () => navigate('bill-generate', { patientId: Number(docBillBtn.dataset.pid) }));
+  }
   const docProfileBtn = document.getElementById('view-doc-profile-btn');
   if (docProfileBtn) {
     docProfileBtn.addEventListener('click', () => {
@@ -2711,6 +2896,35 @@ function bindWorkspaceEvents() {
       }
     });
   }
+  const recSearch = document.getElementById('rec-search-input');
+  if (recSearch) {
+    recSearch.addEventListener('input', (e) => {
+      state.recSearch = e.target.value;
+      render();
+      const inp = document.getElementById('rec-search-input');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    });
+  }
+  document.querySelectorAll('[data-download-record]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const r = state.data.medicalRecords.find(x => x.id === Number(btn.dataset.downloadRecord));
+      if (!r) return;
+      const pt = getPatient(r.patientId);
+      const doc = getDoctor(r.doctorId);
+      const txt = [
+        'WELLNEST — MEDICAL RECORD SUMMARY',
+        '--------------------------------------------',
+        `Record ID : #${r.id}`,
+        `Patient   : ${pt ? pt.name : 'PT-' + r.patientId} (PT-${r.patientId})`,
+        `Doctor    : Dr. ${doc ? doc.name : '#' + r.doctorId}`,
+        `Diagnosis : ${r.diagnosis}`,
+        `Symptoms  : ${r.symptoms}`,
+        `Notes     : ${r.notes}`
+      ].join('\n');
+      downloadText(`MedicalRecord-${r.id}.txt`, txt, 'text/plain');
+      showToast(`Exported MedicalRecord-${r.id}.txt`);
+    });
+  });
   document.querySelectorAll('[data-edit-record]').forEach(btn => {
     btn.addEventListener('click', () => openEditRecordModal(Number(btn.dataset.editRecord)));
   });
@@ -2818,6 +3032,18 @@ function bindWorkspaceEvents() {
       ];
       downloadText(`Rx-${pt ? pt.id : 'draft'}.txt`, lines.join('\n'), 'text/plain');
       showToast('Downloaded prescription sheet.');
+    });
+  }
+  document.querySelectorAll('[data-rx-scope]').forEach(btn => {
+    btn.addEventListener('click', () => { state.rxScope = btn.dataset.rxScope; render(); });
+  });
+  const rxSearch = document.getElementById('rx-search-input');
+  if (rxSearch) {
+    rxSearch.addEventListener('input', (e) => {
+      state.rxSearch = e.target.value;
+      render();
+      const inp = document.getElementById('rx-search-input');
+      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     });
   }
   document.querySelectorAll('[data-edit-rx]').forEach(btn => {
