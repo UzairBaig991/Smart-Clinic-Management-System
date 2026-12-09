@@ -2793,7 +2793,8 @@ public class SmartClinicManagement {
                 + "Content-Type: " + contentType + "\r\n"
                 + "Content-Length: " + bytes.length + "\r\n"
                 + "Access-Control-Allow-Origin: *\r\n"
-                + "Cache-Control: no-cache\r\n"
+                + "Cache-Control: no-store, no-cache, must-revalidate\r\n"
+                + "X-Content-Type-Options: nosniff\r\n"
                 + "Connection: close\r\n\r\n";
         out.write(headers.getBytes(StandardCharsets.UTF_8));
         out.write(bytes);
